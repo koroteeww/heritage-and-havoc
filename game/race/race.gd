@@ -95,6 +95,7 @@ func _spawn_cars() -> void:
 		car.set_meta("damage_immune_until", 1 << 50)
 		var dm := DamageModel.new()
 		dm.name = "DamageModel"
+		dm.damage_scale = 1.8 if GameSession.is_derby() else 1.0
 		car.add_child(dm)
 		dm.wrecked_changed.connect(func(w): if w: rm.mark_dnf(car))
 		var reset := ResetMonitor.new()
@@ -114,6 +115,7 @@ func _spawn_cars() -> void:
 			ai.skill = 1.0 if is_player else lerpf(0.99, 0.86, float(i) / maxf(count - 2, 1))
 			ai.pace_scale = clampf(player_speed / maxf(CarCatalog.top_speed(car_id), 1.0), 0.75, 1.25) if not is_player else 1.0
 			ai.mode = AIDriver.Mode.DERBY if GameSession.is_derby() else AIDriver.Mode.RACE
+			ai.derby_direction = 1.0 if i % 2 == 0 else -1.0
 			car.add_child(ai)
 		if is_player:
 			player = car
@@ -196,8 +198,10 @@ func _smoke_report() -> void:
 			stuck += 1
 	for e in rm.standings():
 		var t: LapTracker = e["tracker"]
-		print("SMOKE_CAR name=%s car=%s laps=%d best_lap=%.2f finished=%s dnf=%s" % [
-			e["name"], e["car_id"], t.completed_laps, t.best_lap if t.best_lap < INF else -1.0, t.is_finished, e["dnf"]])
+		var dm := DamageModel.of(e["car"])
+		print("SMOKE_CAR name=%s car=%s laps=%d best_lap=%.2f finished=%s dnf=%s damage=%.0f points=%d" % [
+			e["name"], e["car_id"], t.completed_laps, t.best_lap if t.best_lap < INF else -1.0, t.is_finished, e["dnf"],
+			dm.damage if dm else 0.0, derby.points.get(e["car"], 0) if derby else 0])
 	print("SMOKE_RESULT track=%s seconds=%.1f avg_fps=%.1f state=%d never_started=%d" % [
 		GameSession.track_id, _elapsed, _frames / _elapsed, rm.state, stuck])
 	if smoke_shot != "":

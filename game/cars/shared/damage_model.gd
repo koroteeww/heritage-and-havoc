@@ -21,6 +21,8 @@ const DENT_SHADER := preload("res://cars/shared/dent.gdshader")
 const DENT_PARTS := ["body", "bumper_front", "bumper_rear", "glass", "lights_front", "lights_rear", "trim"]
 
 var damage := 0.0
+## Multiplies damage from every hit (the derby uses more than races).
+var damage_scale := 1.0
 var wrecked := false
 var front_damage := 0.0
 var rear_damage := 0.0
@@ -162,7 +164,7 @@ func _physics_process(_delta: float) -> void:
 
 ## Records one impact: dent, damage and its effects.
 func apply_impact(world_pos: Vector3, normal: Vector3, dv: float, by: Object = null) -> void:
-	var added := damage_for_dv(dv)
+	var added := damage_for_dv(dv) * damage_scale
 	if added <= 0.0 or wrecked:
 		return
 	var inv := car.global_transform.affine_inverse()

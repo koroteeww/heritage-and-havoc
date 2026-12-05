@@ -22,6 +22,11 @@ var enabled := false
 var race_cars: Array = []  ## other cars to steer around in races
 var lane := 0.0  ## current sideways offset from the racing line, metres (+ = right)
 const MAX_LANE := 3.2
+const RAM_SPEED := 17.0  ## m/s the derby AI wants at impact
+const BACKOFF_TIME := 1.4
+var _shove_t := 0.0  ## time spent pushing slowly against something
+var _backoff_t := 0.0  ## time left reversing away before the next charge
+var derby_direction := 1.0  ## +1 drives the arena loop forwards, -1 backwards (head-on traffic)
 
 @onready var car: RigidBody3D = get_parent()
 
@@ -73,13 +78,34 @@ func _physics_process(_delta: float) -> void:
 	var target_point: Vector3
 	var target_speed: float
 	if mode == Mode.DERBY:
+		# Follow the arena road (some cars in each direction) and go straight
+		# for a car only when it is close and in front, so nobody rams the walls.
 		var victim := _pick_target()
-		if victim == null:
-			_set_inputs(0.0, 0.0, 0.3)
+		var length: float = track.length
+		target_point = track.curve.sample_baked(fposmod(offset + derby_direction * (8.0 + speed * 0.5), length))
+		if victim != null:
+			var to_v := car.global_transform.affine_inverse() * victim.global_position
+			var ahead := -to_v.z
+			if ahead > 2.0 and ahead < 32.0 and absf(to_v.x) < ahead * 1.2:
+				target_point = victim.global_position
+		# Ram cycle: charge, and when stuck shoving at low speed, back off and charge again.
+		var slow := speed < 3.0
+		_shove_t = _shove_t + _delta if (slow and _backoff_t <= 0.0) else 0.0
+		if _shove_t > 1.2:
+			_shove_t = 0.0
+			_backoff_t = BACKOFF_TIME
+		if _backoff_t > 0.0:
+			_backoff_t -= _delta
+			var away := car.global_transform.affine_inverse() * target_point
+			# Reverse with the wheels turned so the car swings round to face the target.
+			_set_inputs(0.0, 1.0, -steering_for(away))
 			return
-		target_point = victim.global_position
-		var dist := pos.distance_to(target_point)
-		target_speed = clampf(dist * 0.6, 12.0, 32.0) * skill
+		target_speed = RAM_SPEED * skill
+		if victim == null or target_point != victim.global_position:
+			# Cruising the loop: slow enough for the figure-8 bends.
+			var near := fposmod(offset + derby_direction * (10.0 + speed * 0.9), length)
+			var far := fposmod(near + derby_direction * 20.0, length)
+			target_speed = minf(target_speed, corner_speed(radius_between(_tangent(near), _tangent(far), 20.0), lateral_grip_g, skill, max_speed_ms))
 	else:
 		var length: float = track.length
 		var look := 8.0 + speed * 0.55
