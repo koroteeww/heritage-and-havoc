@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_base.gd" id="1_base"]
+[ext_resource type="Resource" path="res://cars/c73_targa/car_data.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://cars/c73_targa/car.glb" id="3_model"]
+
+[sub_resource type="Curve" id="Curve_torque"]
+_data = [Vector2(0, 0.55), 0.0, 1.2, 0, 0, Vector2(0.35, 0.86), 0.7, 0.7, 0, 0, Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.86), -0.5, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(1.6, 0.6, 3.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hoop"]
+size = Vector3(1.36, 0.36, 0.3)
+
+[node name="C73Targa" type="RigidBody3D" node_paths=PackedStringArray("model")]
+script = ExtResource("1_base")
+data = ExtResource("2_data")
+model = NodePath("model")
+max_torque = 180.0
+max_rpm = 6500.0
+idle_rpm = 900.0
+torque_curve = SubResource("Curve_torque")
+motor_drag = 0.0025
+gear_ratios = Array[float]([3.18, 1.94, 1.36, 1.03, 0.8])
+final_drive = 4.0
+front_torque_split = 0.0
+front_weight_distribution = 0.45
+center_of_gravity_height_offset = -0.15
+front_tire_radius = 0.29
+front_tire_width = 165.0
+front_wheel_mass = 11.0
+rear_tire_radius = 0.29
+rear_tire_width = 165.0
+rear_wheel_mass = 11.0
+coefficient_of_drag = 0.33
+frontal_area = 1.62
+
+[node name="model" parent="." instance=ExtResource("3_model")]
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="Hoop" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.04, 0.63)
+shape = SubResource("BoxShape3D_hoop")
