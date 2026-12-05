@@ -28,14 +28,17 @@ PROFILE = {
     # rise of the lower body corner above the bottom line
     "sill": [(0.0, 0.06), (4.20, 0.06)],
     # box flares: full width over both axles, pulled in along the doors
-    "half_width": [(0.0, 0.78), (0.25, 0.835), (0.55, 0.862), (0.84, 0.8675), (1.15, 0.862), (1.42, 0.825),
-                   (1.75, 0.80), (2.55, 0.80), (2.88, 0.835), (3.10, 0.866), (3.24, 0.8675),
-                   (3.55, 0.862), (3.95, 0.84), (4.20, 0.80)],
-    "widest_z": [(0.0, 0.42), (0.50, 0.50), (2.00, 0.50), (3.60, 0.52), (4.20, 0.52)],
+    "half_width": [(0.0, 0.78), (0.25, 0.835), (0.50, 0.862), (0.84, 0.8675), (1.20, 0.862), (1.34, 0.80),
+                   (2.74, 0.80), (2.88, 0.862), (3.24, 0.8675), (3.60, 0.862), (3.95, 0.84), (4.20, 0.80)],
+    # the flares carry the widest point up to a flat ledge over each wheel
+    "widest_z": [(0.0, 0.42), (0.40, 0.55), (0.84, 0.60), (1.20, 0.58), (1.36, 0.50), (2.72, 0.50),
+                 (2.88, 0.60), (3.24, 0.62), (3.70, 0.60), (4.20, 0.52)],
     # beltline (shoulder) height and its half-width as a fraction of the widest half-width
     "belt": [(0.0, 0.56), (0.30, 0.64), (0.84, 0.70), (1.50, 0.79), (1.85, 0.86), (2.40, 0.90),
              (3.00, 0.915), (3.40, 0.905), (3.90, 0.86), (4.20, 0.80)],
-    "shoulder": [(0.0, 0.975), (4.20, 0.975)],
+    # pulled in over the flares so the belt runs straight while the arches step out below it
+    "shoulder": [(0.0, 0.975), (0.40, 0.93), (1.20, 0.93), (1.34, 0.975), (2.74, 0.975), (2.88, 0.915),
+                 (3.70, 0.915), (4.20, 0.95)],
     # crown: front wing crest, then A-pillar and roof edge, then the hatch edge and rear deck
     "crown_x": [(0.0, 0.56), (0.25, 0.68), (0.90, 0.71), (1.50, 0.70), (1.80, 0.69), (2.30, 0.585),
                 (2.70, 0.575), (3.10, 0.62), (3.60, 0.67), (4.00, 0.70), (4.20, 0.64)],
@@ -54,7 +57,7 @@ ENDS = {"nose": 0.16, "tail": 0.10, "min_x": 0.70, "min_z": 0.70}
 BODY = {
     "points": 100,      # per section (Forma loft segs, max 128)
     "sections": 140,
-    "arch": {"radius": 0.375, "length": 0.55, "inset": 0.10, "lift": 0.012, "segs": 40},
+    "arch": {"radius": 0.375, "length": 0.55, "inset": 0.10, "lift": 0.012, "segs": 48},
 }
 
 WHEELS = {
