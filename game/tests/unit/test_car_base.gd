@@ -86,6 +86,8 @@ func test_car_applies_its_data():
 	assert_eq(car.mass, data.mass)
 	assert_true(car.contact_monitor)
 	assert_eq(car.max_contacts_reported, 8)
+	assert_eq(car.linear_damp_mode, RigidBody3D.DAMP_MODE_REPLACE, "default damping does not cap top speed")
+	assert_eq(car.linear_damp, 0.0)
 	var body: MeshInstance3D = car.find_child("body", true, false)
 	var paint: StandardMaterial3D = body.get_active_material(0)
 	assert_eq(paint.albedo_color, data.paint_colors[0])

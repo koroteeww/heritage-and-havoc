@@ -5,6 +5,7 @@ extends Node3D
 ## 2. Holds full throttle for `seconds` and checks the plateau speed against the car's
 ##    top_speed_kmh within 15 %.
 ## Args after "--": car=<id> seconds=S shot=path.png
+## With shot= (windowed runs) it saves a 3/4 screenshot after the rest check and exits there.
 ## Prints SMOKE_RESULT lines and exits non-zero on failure.
 
 const REST_TIME := 2.0
@@ -18,7 +19,6 @@ var shot := ""
 var elapsed := 0.0
 var ok := true
 var phase := "rest"
-var top_kmh := 0.0
 var speed_log: Array[float] = []
 var cam: Camera3D
 
@@ -92,7 +92,6 @@ func _physics_process(delta: float) -> void:
 		car.brake_input = 0.0
 		car.steering_input = 0.0
 		var kmh := car.linear_velocity.length() * 3.6
-		top_kmh = maxf(top_kmh, kmh)
 		speed_log.append(kmh)
 		if elapsed >= drive_seconds:
 			_check_speed(delta)

@@ -55,11 +55,11 @@ BODY = {
 WHEELS = {
     "front_s": 0.82, "rear_s": 3.03,
     "front_track": 1.34, "rear_track": 1.32,
-    "radius": 0.30, "rim_radius": 0.19, "width": 0.165, "rim_segs": 64, "tyre_profile": 20, "tyre_segs": 60,
+    "radius": 0.30, "rim_radius": 0.19, "width": 0.165, "rim_segs": 64, "tyre_profile": 20, "tyre_segs": 48,
 }
 
 GLASS = {
-    "offset": 0.008, "thickness": 0.006,
+    "offset": 0.012, "thickness": 0.006,
     "windscreen": {"u_edge": 0.735, "base_centre": 1.42, "base_edge": 1.47, "top_centre": 1.93,
                    "top_edge": 2.01, "rows": 10, "cols": 18},
     "side": {"s0": 1.52, "s1": 2.98, "u_lo": 0.583, "u_hi": 0.705, "taper_s": 2.62, "rows": 24, "cols": 6},

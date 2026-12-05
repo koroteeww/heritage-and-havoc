@@ -16,7 +16,6 @@ radius = 0.32
 height = 2.1
 
 [node name="C64Coupe" type="RigidBody3D" node_paths=PackedStringArray("model")]
-linear_damp_mode = 1
 script = ExtResource("1_base")
 data = ExtResource("2_data")
 model = NodePath("model")

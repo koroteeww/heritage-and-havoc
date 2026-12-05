@@ -30,6 +30,10 @@ func _ready() -> void:
 	super._ready()
 	contact_monitor = true
 	max_contacts_reported = 8
+	# The project default linear damping (0.1/s) would cap top speed far below the car's spec;
+	# GEVP models air drag and rolling resistance itself.
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
 
 
 func _apply_data() -> void:

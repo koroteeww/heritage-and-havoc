@@ -518,6 +518,7 @@ def main():
     if not a.build:
         return 0
     glb = ROOT / "game" / "cars" / spec.ID / "car.glb"
+    glb.parent.mkdir(parents=True, exist_ok=True)
     code, log = run_forma(["eval", "--strict", "--scene", "--out", str(glb), str(forma)])
     print(log.strip())
     if code != 0 or not log.lstrip().startswith("OK"):

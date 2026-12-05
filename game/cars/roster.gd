@@ -13,10 +13,7 @@ static func ids() -> Array:
 	return CARS.keys()
 
 
-## The car's data, or null for an unknown id.
 static func data(id: String) -> CarData:
-	if not CARS.has(id):
-		return null
 	return load(CARS[id])
 
 
