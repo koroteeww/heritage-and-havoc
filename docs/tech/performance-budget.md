@@ -41,6 +41,18 @@ Six GEVP demo cars under full throttle on flat ground, Jolt at 120 ticks per sec
 
 The CPU has plenty of room at 120 Hz, so the project keeps 120 physics ticks per second.
 
+### Full game check (2026-12-06)
+
+Six Halden cars (43–52k triangles each) with AI, crash damage shaders and the HUD, preset 4 (High), Mobile renderer, real 1920×1080, 60 s from the start:
+
+| Venue | Average FPS, vsync off | With vsync |
+|---|---|---|
+| Alpine Pass | 137 | 58 |
+| Old Town | 205 | 58 |
+| Crash Arena (derby) | 265 | 58 |
+
+The game holds the 60 FPS target with more than 2× headroom on the heaviest venue.
+
 ## Triangle budget (LOD0, authored in Forma)
 
 | Part | Triangles |
