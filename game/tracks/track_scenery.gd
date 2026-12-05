@@ -621,11 +621,11 @@ func _scatter_interior(key: String, count: int, size: Vector2, tint: Color, clea
 
 
 func _far_ring(key: String, count: int, dist: Vector2, height: Vector2, radius: Vector2, base_y: float,
-		tint: Color, mat_key := "", arc_from := 0.0, arc_to := TAU) -> void:
+		tint: Color, mat_key := "") -> void:
 	var c := _centre()
 	var ext := _extent()
 	for k in count:
-		var a := lerpf(arc_from, arc_to, (k + rng.randf()) / count)
+		var a := TAU * (k + rng.randf()) / count
 		var dd := ext + rng.randf_range(dist.x, dist.y)
 		var p := Vector3(c.x + cos(a) * dd, base_y, c.z + sin(a) * dd)
 		var rr := rng.randf_range(radius.x, radius.y)

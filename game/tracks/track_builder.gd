@@ -452,10 +452,11 @@ func _build_crossing_plate(road_root: Node3D, body: StaticBody3D) -> void:
 		st.set_uv(Vector2(half_road * 0.5, 0.0))
 		st.set_uv2(Vector2.ZERO)
 		st.add_vertex(p)
+	# Rim runs by ascending angle in XZ, which is clockwise seen from above: front face up.
 	for k in rim.size():
 		st.add_index(0)
-		st.add_index(1 + (k + 1) % rim.size())
 		st.add_index(1 + k)
+		st.add_index(1 + (k + 1) % rim.size())
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.name = "CrossingPlate"
@@ -555,26 +556,30 @@ func _build_walls() -> void:
 		var h := wall_height(style)
 		var thick := 0.6
 		var i := 0
+		# One box per two rings; where a wall run ends after one ring, a one-ring box.
 		while i < n:
-			var j := (i + 2) % n
-			if allowed[i] == 1 and allowed[(i + 1) % n] == 1 and allowed[j] == 1:
-				var a := ring_frames[i]
-				var b := ring_frames[j]
-				var pa := a.origin + a.basis.x * side * half_total
-				var pb := b.origin + b.basis.x * side * half_total
-				var along := pb - pa
-				var z := along.normalized()
-				var up := ((a.basis.y + b.basis.y) * 0.5).normalized()
-				var x := up.cross(z).normalized()
-				var out_dir := (a.basis.x + b.basis.x).normalized() * side
-				var box := BoxShape3D.new()
-				box.size = Vector3(thick, h + 0.6, along.length() + 0.4)
-				var cs := CollisionShape3D.new()
-				cs.shape = box
-				cs.transform = Transform3D(Basis(x, up, z),
-					(pa + pb) * 0.5 + out_dir * thick * 0.5 + up * (h * 0.5 - 0.3))
-				body.add_child(cs)
-			i += 2
+			if allowed[i] == 0 or allowed[(i + 1) % n] == 0:
+				i += 1
+				continue
+			var step := 2 if allowed[(i + 2) % n] == 1 and i + 2 <= n else 1
+			var j := (i + step) % n
+			var a := ring_frames[i]
+			var b := ring_frames[j]
+			var pa := a.origin + a.basis.x * side * half_total
+			var pb := b.origin + b.basis.x * side * half_total
+			var along := pb - pa
+			var z := along.normalized()
+			var up := ((a.basis.y + b.basis.y) * 0.5).normalized()
+			var x := up.cross(z).normalized()
+			var out_dir := (a.basis.x + b.basis.x).normalized() * side
+			var box := BoxShape3D.new()
+			box.size = Vector3(thick, h + 0.6, along.length() + 0.4)
+			var cs := CollisionShape3D.new()
+			cs.shape = box
+			cs.transform = Transform3D(Basis(x, up, z),
+				(pa + pb) * 0.5 + out_dir * thick * 0.5 + up * (h * 0.5 - 0.3))
+			body.add_child(cs)
+			i += step
 
 
 func _build_wall_mesh(parent: Node3D, style: int, side: int, allowed: PackedByteArray) -> void:

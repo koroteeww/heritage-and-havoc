@@ -42,6 +42,7 @@ func _circle_def(radius: float) -> TrackDef:
 func _ray_hit(b: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.collide_with_areas = false
+	q.hit_back_faces = false
 	return b.get_world_3d().direct_space_state.intersect_ray(q)
 
 
@@ -66,9 +67,16 @@ func test_circle_closes_without_gaps():
 		var nxt: Transform3D = frames[(i + 1) % frames.size()]
 		max_gap = maxf(max_gap, frames[i].origin.distance_to(nxt.origin))
 	assert_lt(max_gap, 2.5, "consecutive rings, including last to first, stay close")
+	var chunks := b.get_node("Road").get_children()
+	var first: PackedVector3Array = chunks[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var last: PackedVector3Array = chunks[chunks.size() - 1].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ring := 7
+	var worst := 0.0
+	for k in ring:
+		worst = maxf(worst, first[k].distance_to(last[last.size() - ring + k]))
+	assert_almost_eq(worst, 0.0, 0.001, "the road's last ring lands exactly on its first ring")
 	var s0 := b.sample_transform(0.0)
-	var s1 := b.sample_transform(b.length)
-	assert_almost_eq(s0.origin.distance_to(s1.origin), 0.0, 0.01, "start and end of the loop meet")
+	var s1 := b.sample_transform(b.length - 0.01)
 	assert_gt(s0.basis.x.dot(s1.basis.x), 0.999, "no twist at the seam")
 	await wait_physics_frames(3)
 	var half := b.def.road_width * 0.5 - 1.0
@@ -231,7 +239,42 @@ func test_arena_rays_through_crossing_hit_no_wall():
 					walls += 1
 				o += 2.0
 			assert_eq(walls, 0, "lane at %.1f m through crossing %.0f is clear" % [lat, c])
+		# The crossing plate is solid from above across the whole width.
+		var tc := b.sample_transform(c)
+		for lat in [-half, 0.0, half]:
+			var p: Vector3 = tc.origin + tc.basis.x * lat
+			assert_true(_hits_group(_ray_hit(b, p + Vector3.UP * 3.0, p + Vector3.DOWN * 3.0), "Road"),
+				"crossing plate under lane %.1f m" % lat)
 		# The arena still has walls: a sideways ray from just before the crossing hits one.
 		var t := b.sample_transform(c - 40.0)
 		var p := t.origin + t.basis.y * 0.8
 		assert_true(_hits_group(_ray_hit(b, p, p + t.basis.x * 30.0), "track_wall"), "walls exist beside the branch")
+
+
+func test_circuit_lanes_clear_and_walled_all_lap():
+	for v in CIRCUITS.size():
+		var d := _def(CIRCUITS[v])
+		if d == null:
+			continue
+		var b := _build(d, Vector3(-8000.0 * (v + 1), 0.0, 0.0))
+		await wait_physics_frames(3)
+		var half := d.road_width * 0.5 - 0.5
+		var blocked := 0
+		var unwalled := 0
+		var o := 0.0
+		while o < b.length:
+			var t0 := b.sample_transform(o)
+			var t1 := b.sample_transform(o + 2.0)
+			for lat in [-half, 0.0, half]:
+				var p0: Vector3 = t0.origin + t0.basis.x * lat + t0.basis.y * 0.8
+				var p1: Vector3 = t1.origin + t1.basis.x * lat + t1.basis.y * 0.8
+				if _hits_group(_ray_hit(b, p0, p1), "track_wall"):
+					blocked += 1
+			if fmod(o, 50.0) < 1.0:
+				var c := t0.origin + t0.basis.y * 0.8
+				for side in [-1.0, 1.0]:
+					if not _hits_group(_ray_hit(b, c, c + t0.basis.x * side * (b.half_total + 3.0)), "track_wall"):
+						unwalled += 1
+			o += 2.0
+		assert_eq(blocked, 0, "%s: no wall stands in any lane" % CIRCUITS[v])
+		assert_eq(unwalled, 0, "%s: walls on both sides all the way round" % CIRCUITS[v])
