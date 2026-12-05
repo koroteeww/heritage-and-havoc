@@ -9,7 +9,7 @@ enum Mode { RACE, DERBY }
 const GRAVITY := 9.81
 
 @export var skill := 1.0  ## 1.0 = reference pace; lower is slower
-@export var pace_scale := 1.0  ## scales target speed so AI pace follows the player's car
+@export var speed_cap_ms := 1000.0  ## top speed cap so AI in faster cars match the player's car on straights
 @export var lateral_grip_g := 1.05  ## cornering grip assumed when choosing corner speed
 @export var max_speed_ms := 70.0
 
@@ -117,7 +117,7 @@ func _physics_process(_delta: float) -> void:
 		var near := fposmod(offset + 10.0 + speed * 0.9, length)
 		var far := fposmod(near + 25.0, length)
 		var r := radius_between(_tangent(near), _tangent(far), 25.0)
-		target_speed = corner_speed(r, lateral_grip_g, skill, max_speed_ms) * pace_scale
+		target_speed = minf(corner_speed(r, lateral_grip_g, skill, max_speed_ms), speed_cap_ms * skill)
 	var local := car.global_transform.affine_inverse() * target_point
 	var steer := steering_for(local)
 	var p := pedals_for(speed, target_speed)

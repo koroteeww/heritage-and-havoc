@@ -112,8 +112,9 @@ func _spawn_cars() -> void:
 			ai.name = "AIDriver"
 			ai.track = track
 			# Faster drivers start nearer the front so the field spreads out.
-			ai.skill = 1.0 if is_player else lerpf(0.99, 0.86, float(i) / maxf(count - 2, 1))
-			ai.pace_scale = clampf(player_speed / maxf(CarCatalog.top_speed(car_id), 1.0), 0.75, 1.25) if not is_player else 1.0
+			ai.skill = 1.0 if is_player else lerpf(0.99, 0.88, float(i) / maxf(count - 2, 1))
+			# Pace follows the player's car: on straights no AI goes faster than it can.
+			ai.speed_cap_ms = player_speed / 3.6
 			ai.mode = AIDriver.Mode.DERBY if GameSession.is_derby() else AIDriver.Mode.RACE
 			ai.derby_direction = 1.0 if i % 2 == 0 else -1.0
 			car.add_child(ai)
@@ -202,6 +203,14 @@ func _smoke_report() -> void:
 		print("SMOKE_CAR name=%s car=%s laps=%d best_lap=%.2f finished=%s dnf=%s damage=%.0f points=%d" % [
 			e["name"], e["car_id"], t.completed_laps, t.best_lap if t.best_lap < INF else -1.0, t.is_finished, e["dnf"],
 			dm.damage if dm else 0.0, derby.points.get(e["car"], 0) if derby else 0])
+	var ref := 0.0
+	for e in rm.entries:
+		if e["is_player"] and e["tracker"].best_lap < INF:
+			ref = e["tracker"].best_lap
+	if ref > 0.0:
+		for e in rm.entries:
+			if not e["is_player"] and e["tracker"].best_lap < INF:
+				print("SMOKE_PACE name=%s car=%s pace=%.0f%%" % [e["name"], e["car_id"], ref / e["tracker"].best_lap * 100.0])
 	print("SMOKE_RESULT track=%s seconds=%.1f avg_fps=%.1f state=%d never_started=%d" % [
 		GameSession.track_id, _elapsed, _frames / _elapsed, rm.state, stuck])
 	if smoke_shot != "":
