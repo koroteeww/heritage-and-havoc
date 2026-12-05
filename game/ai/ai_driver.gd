@@ -1,0 +1,125 @@
+class_name AIDriver
+extends Node
+## Drives its parent GEVP Vehicle by writing input values.
+## Race mode: follows the track curve with look-ahead steering and a target
+## speed from the curvature ahead. Derby mode: chases the nearest live car.
+
+enum Mode { RACE, DERBY }
+
+const GRAVITY := 9.81
+
+@export var skill := 1.0  ## 1.0 = reference pace; lower is slower
+@export var pace_scale := 1.0  ## scales target speed so AI pace follows the player's car
+@export var lateral_grip_g := 1.05  ## cornering grip assumed when choosing corner speed
+@export var max_speed_ms := 70.0
+
+var mode := Mode.RACE
+var track: Node  ## must provide curve, length, closest_offset(pos, last, window)
+var offset := -1.0
+var derby_targets: Array = []  ## candidate cars to chase in derby
+var player_car: Node3D
+var enabled := false
+
+@onready var car: RigidBody3D = get_parent()
+
+
+## Steering input for a target point in the car's local space.
+## GEVP cars drive along local +Z and positive steering turns left (+X).
+static func steering_for(local_target: Vector3, gain: float = 1.6) -> float:
+	var angle := atan2(local_target.x, maxf(local_target.z, 0.1))
+	if local_target.z < 0.0:
+		angle = signf(local_target.x if absf(local_target.x) > 0.01 else 1.0) * PI * 0.5
+	return clampf(angle * gain, -1.0, 1.0)
+
+
+## Cornering speed (m/s) for a curve radius at the given grip and skill.
+static func corner_speed(radius: float, grip_g: float, skill_factor: float, cap: float) -> float:
+	var v := sqrt(maxf(radius, 1.0) * grip_g * GRAVITY) * skill_factor
+	return minf(v, cap * skill_factor)
+
+
+## Radius of the turn between two tangents a given distance apart.
+static func radius_between(t1: Vector3, t2: Vector3, distance: float) -> float:
+	var ang := t1.angle_to(t2)
+	if ang < 0.001:
+		return 100000.0
+	return distance / ang
+
+
+## Throttle and brake for reaching target speed from current speed.
+static func pedals_for(current: float, target: float) -> Vector2:
+	var err := target - current
+	if err > 0.0:
+		return Vector2(clampf(err / 4.0 + 0.3, 0.0, 1.0), 0.0)
+	if err < -2.0:
+		return Vector2(0.0, clampf(-err / 8.0, 0.0, 1.0))
+	return Vector2(0.15, 0.0)
+
+
+func _physics_process(_delta: float) -> void:
+	if not enabled or car == null or track == null:
+		return
+	if car.get("wrecked") == true:
+		_set_inputs(0.0, 0.0, 0.0)
+		return
+	var pos := car.global_position
+	offset = track.closest_offset(pos, offset)
+	var speed: float = car.linear_velocity.length()
+	var target_point: Vector3
+	var target_speed: float
+	if mode == Mode.DERBY:
+		var victim := _pick_target()
+		if victim == null:
+			_set_inputs(0.0, 0.0, 0.3)
+			return
+		target_point = victim.global_position
+		var dist := pos.distance_to(target_point)
+		target_speed = clampf(dist * 0.6, 12.0, 32.0) * skill
+	else:
+		var length: float = track.length
+		var look := 8.0 + speed * 0.55
+		target_point = track.curve.sample_baked(fposmod(offset + look, length))
+		var near := fposmod(offset + 10.0 + speed * 0.9, length)
+		var far := fposmod(near + 25.0, length)
+		var r := radius_between(_tangent(near), _tangent(far), 25.0)
+		target_speed = corner_speed(r, lateral_grip_g, skill, max_speed_ms) * pace_scale
+	var local := car.global_transform.affine_inverse() * target_point
+	var steer := steering_for(local)
+	var p := pedals_for(speed, target_speed)
+	# Ease off the throttle while steering hard.
+	_set_inputs(p.x * (1.0 - absf(steer) * 0.35), p.y, steer)
+
+
+func _tangent(at: float) -> Vector3:
+	var a: Vector3 = track.curve.sample_baked(at)
+	var b: Vector3 = track.curve.sample_baked(fposmod(at + 2.0, track.length))
+	var t := b - a
+	t.y = 0.0
+	return t.normalized()
+
+
+func _pick_target() -> Node3D:
+	var best: Node3D = null
+	var best_score := INF
+	for c in derby_targets:
+		if c == car or not is_instance_valid(c) or c.get("wrecked") == true:
+			continue
+		var score: float = car.global_position.distance_to(c.global_position)
+		if c == player_car:
+			score *= 0.7  # slight bias toward the player
+		if score < best_score:
+			best_score = score
+			best = c
+	return best
+
+
+func _set_inputs(throttle: float, brake: float, steer: float) -> void:
+	# In reverse gear GEVP swaps throttle and brake.
+	if car.get("current_gear") == -1:
+		var t := throttle
+		throttle = brake
+		brake = t
+	car.throttle_input = throttle
+	car.brake_input = brake
+	car.steering_input = steer
+	car.handbrake_input = 0.0
