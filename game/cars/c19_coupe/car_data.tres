@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "c19_coupe"
+display_name = "Halden 19 Coupe"
+era_year = 2019
+scene_path = "res://cars/c19_coupe/car.tscn"
+mass = 1500.0
+top_speed_kmh = 300.0
+paint_colors = PackedColorArray(0.12, 0.3, 0.72, 1, 0.75, 0.76, 0.78, 1, 0.93, 0.93, 0.92, 1, 0.05, 0.05, 0.06, 1)
+description = "Wide-hipped modern rear-engine coupe. Brutally fast, planted, still loves a late apex."
+power_hp = 420
