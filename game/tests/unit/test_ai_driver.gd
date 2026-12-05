@@ -53,3 +53,13 @@ func test_car_close_ahead_on_the_right_pulls_out_left():
 
 func test_car_far_ahead_or_behind_is_ignored():
 	assert_eq(AIDriver.choose_lane([Vector2(0.0, 40.0), Vector2(0.0, -5.0)], 0.0, 3.2), 0.0)
+
+
+func test_part_way_out_with_the_car_still_ahead_keeps_pulling_out():
+	# 1.5 m right of the line, the slower car on the line is 1.5 m to our left.
+	assert_eq(AIDriver.choose_lane([Vector2(-1.5, 10.0)], 1.5, 3.2), 3.2)
+
+
+func test_alongside_in_the_passing_lane_holds_the_lane():
+	# Fully out at 3.2 m; the car on the racing line is beside us, not in our path.
+	assert_eq(AIDriver.choose_lane([Vector2(-3.2, 10.0)], 3.2, 3.2), 3.2)

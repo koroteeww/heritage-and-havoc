@@ -40,6 +40,8 @@ func _physics_process(delta: float) -> void:
 		_ghost_t -= delta
 		if _ghost_t <= 0.0:
 			RaceUtil.set_car_layers(car)
+	if DamageModel.is_wrecked(car):
+		return  # a wreck stays where it came to rest
 	if is_player and Input.is_action_just_pressed("reset_car"):
 		_pending = true
 	if active and not _pending:

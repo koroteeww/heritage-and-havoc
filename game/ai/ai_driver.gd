@@ -127,20 +127,28 @@ func _physics_process(delta: float) -> void:
 	_set_inputs(p.x * (1.0 - absf(steer) * 0.35), p.y, steer)
 
 
-## Sideways offset to aim for, given cars ahead as (lateral m, distance ahead m)
-## pairs in this car's frame (+lateral = right). Pulls out to the side with more
-## room when someone is close ahead, otherwise drifts back to the racing line.
+## Sideways offset from the racing line to aim for, given cars ahead as
+## (lateral m, distance ahead m) pairs in this car's frame (+lateral = right) and
+## the current offset from the line. Pulls out to the side with more room when a
+## car is close ahead in our path, holds the passing lane while that car is still
+## alongside or just ahead, otherwise drifts back to the racing line.
 static func choose_lane(blockers: Array, current: float, max_lane: float) -> float:
 	var nearest := INF
-	var their_lateral := 0.0
+	var their_line_offset := 0.0
+	var alongside := false
 	for b in blockers:
-		if b.y > 0.0 and b.y < 22.0 and absf(b.x - current) < 2.6 and b.y < nearest:
+		if b.y <= 0.0 or b.y >= 22.0:
+			continue
+		if absf(b.x) < 2.6 and b.y < nearest:  # in our path (car frame)
 			nearest = b.y
-			their_lateral = b.x
-	if nearest == INF:
-		return 0.0 if absf(current) < 0.5 else current * 0.9
-	var go_right := their_lateral <= 0.0
-	return max_lane if go_right else -max_lane
+			their_line_offset = b.x + current
+		elif absf(b.x + current) < 2.6:  # on the racing line, beside our path
+			alongside = true
+	if nearest < INF:
+		return max_lane if their_line_offset <= 0.0 else -max_lane
+	if alongside:
+		return current
+	return 0.0 if absf(current) < 0.5 else current * 0.9
 
 
 func _blockers() -> Array:

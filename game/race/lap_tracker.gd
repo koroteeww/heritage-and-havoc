@@ -65,8 +65,10 @@ func _crossed(index: int, race_time: float) -> void:
 		return
 	if index != next_checkpoint:
 		# Crossing a later checkpoint means one was skipped; it does not count.
-		# Before the first start-line crossing (cars on the grid) it means nothing.
-		if started:
+		# Re-crossing the one just passed (after backing over it) is no miss, and
+		# before the first start-line crossing (cars on the grid) nothing counts.
+		var just_passed := posmod(next_checkpoint - 1, checkpoint_offsets.size())
+		if started and index != just_passed:
 			checkpoint_missed.emit()
 		return
 	if index == 0:

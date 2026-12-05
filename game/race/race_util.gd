@@ -41,7 +41,8 @@ static func cmdline_arg(key: String, default: String) -> String:
 static func format_time(t: float, placeholder: String = "--") -> String:
 	if t < 0.0 or t == INF:
 		return placeholder
-	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
+	var cs := int(round(t * 100.0))  # whole hundredths, so 59.999 s shows as 1:00.00
+	return "%d:%02d.%02d" % [cs / 6000, (cs / 100) % 60, cs % 100]
 
 
 ## Saves what the viewport shows after the next frame is drawn.

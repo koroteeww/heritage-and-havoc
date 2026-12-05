@@ -39,15 +39,11 @@ func test_reset_transform_is_on_curve_upright_and_facing_along_it():
 	assert_gt((-xf.basis.z).dot(tangent), 0.99, "the car's nose (-Z) points along the race direction")
 
 
-func test_reset_keeps_lap_state_and_zeroes_velocity():
+func test_reset_zeroes_velocity_and_ghosts_the_car():
 	var car := RigidBody3D.new()
 	add_child_autofree(car)
 	car.set("throttle_input", 0.0)
-	var tracker := LapTracker.new()
-	tracker.completed_laps = 2
 	var mon := ResetMonitor.new()
-	var track := Node.new()
-	track.set_meta("x", 1)
 	car.add_child(mon)
 	var c := _circle()
 	var fake := FakeTrack.new()
@@ -59,9 +55,32 @@ func test_reset_keeps_lap_state_and_zeroes_velocity():
 	car.linear_velocity = Vector3(10, 5, 0)
 	mon._do_reset()
 	assert_eq(car.linear_velocity, Vector3.ZERO)
-	assert_eq(tracker.completed_laps, 2)
 	assert_eq(car.collision_layer, RaceUtil.GHOST_LAYER)
-	track.free()
+
+
+func test_a_wrecked_car_on_its_roof_is_left_where_it_is():
+	var car := RigidBody3D.new()
+	car.freeze = true
+	add_child_autofree(car)
+	car.rotation = Vector3(PI, 0, 0)  # upside down
+	car.global_position = Vector3(100, 0.5, 0)
+	var dm := DamageModel.new()
+	dm.name = "DamageModel"
+	car.add_child(dm)
+	dm.wrecked = true
+	var mon := ResetMonitor.new()
+	car.add_child(mon)
+	var c := _circle()
+	var fake := FakeTrack.new()
+	fake.curve = c
+	fake.length = c.get_baked_length()
+	add_child_autofree(fake)
+	mon.track = fake
+	mon.offset_source = func(): return 0.0
+	mon.active = true
+	for i in 360:
+		mon._physics_process(1.0 / 120.0)
+	assert_lt(car.global_basis.y.dot(Vector3.UP), 0.0, "a wreck stays on its roof")
 
 
 class FakeTrack extends Node:

@@ -18,8 +18,11 @@ enum State { COUNTDOWN, RACING, ENDING, DONE }
 const COUNTDOWN_TIME := 3.0
 const RESULTS_DELAY := 10.0
 const WRONG_WAY_TIME := 1.5
+const DERBY_LAPS := 1_000_000
 
 var laps := 3
+## Crash Derby: laps, lap notices and wrong-way are off; the DerbyManager ends the event.
+var derby := false
 var track: Node  ## provides curve, length, closest_offset(); optional checkpoint_offsets()
 var entries: Array = []  ## Dictionary: car, name, is_player, car_id, tracker, offset, dnf
 var state := State.COUNTDOWN
@@ -34,12 +37,14 @@ var _last_tick := 4
 func add_car(car: Node3D, display_name: String, is_player: bool, car_id: String) -> Dictionary:
 	var tracker := LapTracker.new()
 	var start_off: float = track.closest_offset(car.global_position, -1.0)
-	tracker.setup(track.length, _checkpoint_offsets(), laps, start_off)
+	# In a derby the tracker only measures progress; it can never finish.
+	tracker.setup(track.length, _checkpoint_offsets(), DERBY_LAPS if derby else laps, start_off)
 	var entry := {"car": car, "name": display_name, "is_player": is_player, "car_id": car_id,
 		"tracker": tracker, "offset": start_off, "dnf": false}
-	tracker.lap_completed.connect(func(lap, t): _on_lap(entry, lap, t))
-	tracker.checkpoint_missed.connect(func(): checkpoint_missed.emit(entry))
-	tracker.finished.connect(func(_t): _on_finished(entry))
+	if not derby:
+		tracker.lap_completed.connect(func(lap, t): _on_lap(entry, lap, t))
+		tracker.checkpoint_missed.connect(func(): checkpoint_missed.emit(entry))
+		tracker.finished.connect(func(_t): _on_finished(entry))
 	entries.append(entry)
 	return entry
 
@@ -98,7 +103,8 @@ func _physics_process(delta: float) -> void:
 		State.RACING, State.ENDING:
 			race_time += delta
 			_update_cars()
-			_update_wrong_way(delta)
+			if not derby:
+				_update_wrong_way(delta)
 			if state == State.ENDING:
 				ending_left -= delta
 				if ending_left <= 0.0 or _all_done():
@@ -110,7 +116,8 @@ func _update_cars() -> void:
 		if e["dnf"]:
 			continue
 		var car: Node3D = e["car"]
-		e["offset"] = track.closest_offset(car.global_position, e["offset"])
+		# A derby car may cross to the other branch of the arena loop, so search the whole loop.
+		e["offset"] = track.closest_offset(car.global_position, -1.0 if derby else e["offset"])
 		e["tracker"].update(e["offset"], race_time)
 
 

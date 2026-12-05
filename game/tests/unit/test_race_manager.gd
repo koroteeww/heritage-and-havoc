@@ -169,3 +169,43 @@ func test_start_line_comes_from_the_track_builder_checkpoints():
 	m.track = t
 	add_child_autofree(m)
 	assert_eq(m._checkpoint_offsets(), PackedFloat32Array([100.0, 250.0, 400.0]))
+
+
+func test_derby_ignores_laps_so_driving_the_loop_never_ends_it():
+	rm.derby = true
+	var p := _car(-10)
+	var a := _car(-20)
+	rm.add_car(p, "P", true, "x")
+	rm.add_car(a, "AI", false, "x")
+	var laps_seen: Array = []
+	rm.lap_completed.connect(func(_e, lap, _t): laps_seen.append(lap))
+	_start_race()
+	_drive(p, -10, track.length * 3 + 30)
+	assert_eq(rm.state, RaceManager.State.RACING, "only the derby rules end a derby")
+	assert_eq(laps_seen, [], "no LAP notices in a derby")
+
+
+func test_derby_never_flags_wrong_way():
+	rm.derby = true
+	var p := RigidBody3D.new()
+	p.freeze = true
+	add_child_autofree(p)
+	_move(p, 100)
+	rm.add_car(p, "P", true, "x")
+	_start_race()
+	var a: Vector3 = track.curve.sample_baked(100)
+	var b: Vector3 = track.curve.sample_baked(103)
+	p.linear_velocity = -(b - a).normalized() * 10.0
+	for i in 240:
+		rm._physics_process(1.0 / 120.0)
+	assert_false(rm.player_wrong_way, "either direction is fair in a derby")
+
+
+func test_derby_tracks_a_car_that_jumps_to_another_part_of_the_loop():
+	rm.derby = true
+	var p := _car(0)
+	var e := rm.add_car(p, "P", true, "x")
+	_start_race()
+	_move(p, 300.0)  # far outside the 30 m search window, like taking the other branch of a figure 8
+	rm._physics_process(1.0 / 120.0)
+	assert_almost_eq(float(e["offset"]), 300.0, 2.0)

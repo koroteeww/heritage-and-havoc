@@ -112,3 +112,13 @@ func test_crossing_a_checkpoint_on_the_grid_before_the_start_line_is_silent():
 	_drive(t, 300)  # crosses 750, then the start line at 0
 	assert_eq(missed[0], 0)
 	assert_true(t.started)
+
+
+func test_recrossing_the_last_checkpoint_after_reversing_is_not_a_miss():
+	var t := _tracker()
+	var missed := [0]
+	t.checkpoint_missed.connect(func(): missed[0] += 1)
+	_drive(t, 290.0)         # over the start line and the 250 m checkpoint
+	t.update(240.0, 20.0)    # back over the 250 m checkpoint
+	t.update(260.0, 21.0)    # and forward over it again
+	assert_eq(missed[0], 0)

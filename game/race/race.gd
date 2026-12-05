@@ -69,6 +69,7 @@ func _spawn_cars() -> void:
 	rm.name = "RaceManager"
 	rm.track = track
 	rm.laps = GameSession.laps
+	rm.derby = GameSession.is_derby()
 	add_child(rm)
 	var grid: Array = track.get_grid_transforms()
 	var count: int = mini(1 + GameSession.opponents, grid.size())
@@ -97,6 +98,9 @@ func _spawn_cars() -> void:
 		dm.damage_scale = DERBY_DAMAGE_SCALE if GameSession.is_derby() else 1.0
 		car.add_child(dm)
 		dm.wrecked_changed.connect(func(w): if w: rm.mark_dnf(car))
+		var sounds := CarSounds.new()
+		sounds.name = "Sounds"
+		car.add_child(sounds)
 		var reset := ResetMonitor.new()
 		reset.is_player = human
 		reset.track = track

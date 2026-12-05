@@ -79,3 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _back() -> void:
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+
+
+func _exit_tree() -> void:
+	# Keyboard and gamepad slider changes save nothing while live; keep them on leaving.
+	Settings.save_settings()
