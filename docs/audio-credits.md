@@ -10,9 +10,9 @@ Original instrumentals generated in Suno (v6 model) on 2026-12-05 for this game,
 | Race | Pass at Dusk | big beat electronic rock, breakbeat drums, overdriven guitar | `5b568045-2351-4167-afcb-76db3d826f85`, `7abafbfb-a920-4fb1-ae8c-9081d4aa8f10` |
 | Derby | Twisted Metal Yard | aggressive industrial rock, metallic percussion | `81f9b68e-8a26-4d03-b458-481c7f4317de`, `ddba35cc-3737-488f-81c8-154e72cef011` |
 
-**Status:** the songs are in the Suno library but not yet in the game. Downloading uses one Suno download credit per song, so it waits for the owner's approval.
+**Status:** all six takes were downloaded on 2026-12-06 with the owner's approval (6 download credits) and are in `game/audio/music/` as `<context>_<title>_<a|b>.mp3`. Each is 2.5–3 minutes long.
 
-**To add them:** save each mp3 into `game/audio/music/` named `<context>_<title>.mp3`, for example `race_pass_at_dusk_a.mp3`. The game plays every file whose name starts with the context (`menu_`, `race_`, `derby_`), looping through them.
+**To add more:** save an mp3 into `game/audio/music/` named `<context>_<title>.mp3`. The game plays every file whose name starts with the context (`menu_`, `race_`, `derby_`), looping through them.
 
 ## Sound effects
 

@@ -16,7 +16,7 @@ Plan: [docs/plans/2026-12-05-2331-feat-playable-racing-vertical-slice-plan.md](.
 | Crash damage: shader dents, dulled paint, bumpers fall off, glass shatters, power and steering loss, wrecks | done |
 | Crash Derby: rams, points per hit, last car running wins | done |
 | Menus, car select with 3D preview, track select, settings, pause, results, HUD with analog gauges | done |
-| Music: 6 original Suno instrumentals | made, **not in the game yet** (see Open questions) |
+| Music: 6 original Suno instrumentals | done: two takes each for menu, race and derby, added in the morning |
 | Sound: engine note that follows the revs, crash thumps scaled by impact | done |
 | Automated checks: 97 unit tests, race / derby / crash / menu smoke runs | passing |
 
@@ -59,7 +59,7 @@ Left for later (structure, not bugs): the smoke-test harness inside the race sce
 
 ## Open questions for you
 
-1. **Music downloads.** Each song download uses one Suno download credit (you have 9). Say yes, and I'll download one take each of menu, race and derby (3 credits) or all six (6 credits) into `game/audio/music/`. Until then you hear only engines and crashes.
+1. **Music downloads.** Answered: all six songs were downloaded (6 Suno download credits) and play in the menu, race and derby.
 2. **Derby time limit.** After 4 minutes, the surviving car with the most points wins. Keep it, change it, or drop it?
 3. **Car shapes and the public repo.** The names are fictional and there are no badges, but the shapes deliberately follow a real car line. That is fine for a personal prototype; a commercial release needs a design review.
 
