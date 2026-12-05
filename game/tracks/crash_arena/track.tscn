@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tracks/track_builder.gd" id="1"]
+[ext_resource type="Resource" path="res://tracks/crash_arena/track_def.tres" id="2"]
+
+[node name="Track" type="Node3D"]
+script = ExtResource("1")
+def = ExtResource("2")
