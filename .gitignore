@@ -1,0 +1,29 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_presets.cfg
+export_credentials.cfg
+
+# Mono / C# (if ever used)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Builds
+/build/
+/exports/
+*.exe
+*.pck
+*.zip
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local AI / tooling settings
+.claude/settings.local.json
+.env
