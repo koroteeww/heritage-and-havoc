@@ -176,6 +176,12 @@ func position_of(entry: Dictionary) -> int:
 	return standings().find(entry) + 1
 
 
+## Ends the race now (used by the derby when one car is left).
+func finish_now() -> void:
+	if state != State.DONE:
+		_finish_race()
+
+
 func _finish_race() -> void:
 	state = State.DONE
 	var results: Array = []

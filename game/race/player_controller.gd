@@ -10,7 +10,7 @@ var enabled := false
 func _physics_process(_delta: float) -> void:
 	if car == null:
 		return
-	if not enabled or car.get("wrecked") == true:
+	if not enabled or DamageModel.is_wrecked(car):
 		car.throttle_input = 0.0
 		car.brake_input = 1.0 if not enabled else 0.0
 		car.steering_input = 0.0

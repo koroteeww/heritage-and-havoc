@@ -92,6 +92,11 @@ func _spawn_cars() -> void:
 		car.max_contacts_reported = maxi(car.max_contacts_reported, 8)
 		var display: String = "You" if is_player else AI_NAMES[i % AI_NAMES.size()]
 		var entry := rm.add_car(car, display, is_player, car_id)
+		car.set_meta("damage_immune_until", 1 << 50)
+		var dm := DamageModel.new()
+		dm.name = "DamageModel"
+		car.add_child(dm)
+		dm.wrecked_changed.connect(func(w): if w: rm.mark_dnf(car))
 		var reset := ResetMonitor.new()
 		reset.is_player = is_player and not autopilot
 		reset.track = track

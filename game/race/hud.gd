@@ -168,8 +168,8 @@ func _process(delta: float) -> void:
 	rpm_gauge.queue_redraw()
 	var g = car.get("current_gear")
 	gear_label.text = "R" if g == -1 else ("N" if g == 0 else str(g))
-	var dmg = car.get("damage")
-	damage_bar.value = float(dmg) if dmg != null else 0.0
+	var dm := DamageModel.of(car)
+	damage_bar.value = dm.damage if dm else 0.0
 	var p := rm.player_entry()
 	var is_derby := derby != null
 	pos_label.visible = not is_derby

@@ -59,7 +59,7 @@ static func pedals_for(current: float, target: float) -> Vector2:
 func _physics_process(_delta: float) -> void:
 	if not enabled or car == null or track == null:
 		return
-	if car.get("wrecked") == true:
+	if DamageModel.is_wrecked(car):
 		_set_inputs(0.0, 0.0, 0.0)
 		return
 	var pos := car.global_position
@@ -102,7 +102,7 @@ func _pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
 	for c in derby_targets:
-		if c == car or not is_instance_valid(c) or c.get("wrecked") == true:
+		if c == car or not is_instance_valid(c) or DamageModel.is_wrecked(c):
 			continue
 		var score: float = car.global_position.distance_to(c.global_position)
 		if c == player_car:
