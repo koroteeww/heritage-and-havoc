@@ -30,3 +30,6 @@ desktop.ini
 
 # Godot runtime renderer override written by the settings screen
 game/override.cfg
+
+# Agent worktrees
+.claude/worktrees/
