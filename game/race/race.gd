@@ -79,7 +79,7 @@ func _spawn_cars() -> void:
 	for i in count:
 		var is_player := i == count - 1  # player starts at the back of the grid
 		var car_id: String = GameSession.car_id if is_player else ai_ids[i]
-		var car: RigidBody3D = CarCatalog.instantiate(car_id)
+		var car: RigidBody3D = CarCatalog.instantiate(car_id, 0 if is_player else (i % 3) + 1)
 		var g: Transform3D = grid[i]
 		var off: float = track.closest_offset(g.origin, -1.0)
 		var xf := RaceUtil.car_transform_at(track.curve, track.length, off, 0.0)

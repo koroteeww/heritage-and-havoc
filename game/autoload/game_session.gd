@@ -5,7 +5,7 @@ enum Mode { RACE, DERBY }
 
 const ARENA_TRACK := "crash_arena"
 const DEFAULT_TRACK := "alpine_pass"
-const DEFAULT_CAR := "demo_arcade"
+const DEFAULT_CAR := "c64_coupe"
 
 var mode: Mode = Mode.RACE
 var car_id := DEFAULT_CAR

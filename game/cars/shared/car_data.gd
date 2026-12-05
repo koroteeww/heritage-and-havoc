@@ -18,3 +18,7 @@ extends Resource
 @export var top_speed_kmh := 200.0
 ## Body colours; the first is the default, the rest are for duplicate cars in a race.
 @export var paint_colors := PackedColorArray([Color.WHITE])
+## One line for the car select screen.
+@export var description := ""
+## Shown on the car select screen.
+@export var power_hp := 150

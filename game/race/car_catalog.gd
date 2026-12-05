@@ -5,19 +5,15 @@ extends RefCounted
 
 const DEMO_ID := "demo_arcade"
 const DEMO_SCENE := "res://addons/gevp/scenes/arcade_car.tscn"
-const ROSTER := "res://cars/roster.gd"
 
 
-static func _roster() -> Script:
-	return load(ROSTER) if ResourceLoader.exists(ROSTER) else null
-
-
-## Car data resources for every car in the roster, in roster order.
+## Car data resources for every car in the roster, in era order.
 static func all_data() -> Array:
-	var r := _roster()
-	if r and r.has_method("all"):
-		return r.all()
-	return []
+	var out: Array = []
+	for id in CarRoster.ids():
+		out.append(CarRoster.data(id))
+	out.sort_custom(func(a, b): return a.era_year < b.era_year)
+	return out
 
 
 static func ids() -> Array[String]:
@@ -46,10 +42,13 @@ static func top_speed(id: String) -> float:
 	return float(d.top_speed_kmh) if d else 180.0
 
 
-static func instantiate(id: String) -> RigidBody3D:
+static func instantiate(id: String, paint_index: int = 0) -> RigidBody3D:
 	var d := data_for(id)
 	var path: String = d.scene_path if d and ResourceLoader.exists(d.scene_path) else DEMO_SCENE
-	return load(path).instantiate()
+	var car: RigidBody3D = load(path).instantiate()
+	if d and car.get("paint_index") != null and d.paint_colors.size() > 0:
+		car.set("paint_index", paint_index % d.paint_colors.size())
+	return car
 
 
 ## Opponents for a race: the other cars first (a mixed-era grid), then repeats.
