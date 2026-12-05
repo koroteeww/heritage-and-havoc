@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "c85_transaxle"
+display_name = "Halden 85 Transaxle"
+era_year = 1985
+scene_path = "res://cars/c85_transaxle/car.tscn"
+mass = 1290.0
+top_speed_kmh = 240.0
+paint_colors = PackedColorArray(0.78, 0.04, 0.04, 1, 0.05, 0.05, 0.06, 1, 0.92, 0.92, 0.9, 1, 0.55, 0.56, 0.58, 1)
+description = "Front engine, rear transaxle, near 50/50 balance. Planted and precise at speed."
+power_hp = 190
