@@ -51,10 +51,8 @@ func _physics_process(delta: float) -> void:
 	_smoothed_dir = _smoothed_dir.slerp(fwd, k).normalized() if _smoothed_dir.length() > 0.5 else fwd
 	_snap = false
 	var desired: Vector3 = target.global_position - _smoothed_dir * float(cfg["dist"]) + Vector3.UP * float(cfg["height"])
-	if view == View.BUMPER:
-		global_position = desired
-	else:
-		global_position = global_position.lerp(desired, 1.0 if k >= 1.0 else clampf(delta * 10.0, 0.0, 1.0))
+	# Position follows the car exactly; the smoothed direction gives the softness.
+	global_position = desired
 	var look: Vector3 = target.global_position + _smoothed_dir * float(cfg["look_ahead"]) + Vector3.UP * 0.8
 	if global_position.distance_to(look) > 0.1:
 		look_at(look, Vector3.UP)

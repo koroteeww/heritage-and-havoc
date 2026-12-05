@@ -103,3 +103,12 @@ func test_lap_time_is_recorded():
 	var t := _tracker()
 	_drive(t, 40 + LENGTH, 0.0, 0.5)
 	assert_almost_eq(t.best_lap, 50.0, 0.6)
+
+
+func test_crossing_a_checkpoint_on_the_grid_before_the_start_line_is_silent():
+	var t := _tracker(3, 740.0)  # grid just behind the 750 m checkpoint
+	var missed := [0]
+	t.checkpoint_missed.connect(func(): missed[0] += 1)
+	_drive(t, 300)  # crosses 750, then the start line at 0
+	assert_eq(missed[0], 0)
+	assert_true(t.started)

@@ -141,3 +141,31 @@ func test_wrong_way_flags_after_driving_backwards():
 	for i in 240:
 		rm._update_wrong_way(1.0 / 120.0)
 	assert_true(rm.player_wrong_way)
+
+
+class BuilderLikeTrack extends Node:
+	var curve: Curve3D
+	var length: float
+	var _cps: Array = []
+	func closest_offset(pos: Vector3, _last: float, _window := 30.0) -> float:
+		return curve.get_closest_offset(pos)
+	func get_start_offset() -> float:
+		return 100.0
+	func get_checkpoints() -> Array:
+		return _cps
+
+
+func test_start_line_comes_from_the_track_builder_checkpoints():
+	var t := BuilderLikeTrack.new()
+	t.curve = track.curve
+	t.length = track.length
+	for off in [100.0, 250.0, 400.0]:
+		var a := Area3D.new()
+		a.set_meta("offset", off)
+		t._cps.append(a)
+		add_child_autofree(a)
+	add_child_autofree(t)
+	var m := RaceManager.new()
+	m.track = t
+	add_child_autofree(m)
+	assert_eq(m._checkpoint_offsets(), PackedFloat32Array([100.0, 250.0, 400.0]))

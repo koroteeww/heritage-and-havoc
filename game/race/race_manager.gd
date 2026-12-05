@@ -47,8 +47,16 @@ func add_car(car: Node3D, display_name: String, is_player: bool, car_id: String)
 func _checkpoint_offsets() -> PackedFloat32Array:
 	if track.has_method("checkpoint_offsets"):
 		return track.checkpoint_offsets()
-	# Fallback: start line at the track's start offset plus one every ~100 m.
-	var start: float = track.start_offset() if track.has_method("start_offset") else 0.0
+	# The track builder's checkpoints carry their curve offset; the first is the start line.
+	if track.has_method("get_checkpoints"):
+		var cps: Array = track.get_checkpoints()
+		if not cps.is_empty():
+			var out := PackedFloat32Array()
+			for a in cps:
+				out.append(float(a.get_meta("offset")))
+			return out
+	# Fallback (arena): start line at the track's start offset plus one every ~100 m.
+	var start: float = track.get_start_offset() if track.has_method("get_start_offset") else 0.0
 	var n := maxi(int(track.length / 100.0), 4)
 	var out := PackedFloat32Array()
 	for i in n:

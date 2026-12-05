@@ -112,7 +112,7 @@ func _spawn_cars() -> void:
 			ai.name = "AIDriver"
 			ai.track = track
 			# Faster drivers start nearer the front so the field spreads out.
-			ai.skill = 1.0 if is_player else lerpf(0.99, 0.88, float(i) / maxf(count - 2, 1))
+			ai.skill = 1.0 if is_player else lerpf(0.97, 0.84, float(i) / maxf(count - 2, 1))
 			# Pace follows the player's car: on straights no AI goes faster than it can.
 			ai.speed_cap_ms = player_speed / 3.6
 			ai.mode = AIDriver.Mode.DERBY if GameSession.is_derby() else AIDriver.Mode.RACE
@@ -182,11 +182,22 @@ func _print_results(results: Array) -> void:
 			r["place"], r["name"], r["car_id"], r["time"], r["best_lap"], r["dnf"], r["finished"]])
 
 
+var _shot_times: Array = []
+
+
 func _process(delta: float) -> void:
 	if smoke_seconds <= 0.0:
 		return
 	_elapsed += delta
 	_frames += 1
+	if _shot_times.is_empty() and arg("shots", "") != "":
+		for t in arg("shots", "").split(","):
+			_shot_times.append(float(t))
+	if not _shot_times.is_empty() and _shot_times[0] >= 0.0 and _elapsed >= _shot_times[0]:
+		var at: float = _shot_times.pop_front()
+		if _shot_times.is_empty():
+			_shot_times.append(-1.0)
+		_save_shot(smoke_shot.get_basename() + "_t%d.png" % int(at))
 	if _elapsed >= smoke_seconds or rm.state == RaceManager.State.DONE:
 		set_process(false)
 		_smoke_report()
@@ -217,3 +228,8 @@ func _smoke_report() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(smoke_shot)
 	get_tree().quit(0)
+
+
+func _save_shot(path: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
