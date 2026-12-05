@@ -60,8 +60,8 @@ Left for later (structure, not bugs): the smoke-test harness inside the race sce
 ## Open questions for you
 
 1. **Music downloads.** Answered: all six songs were downloaded (6 Suno download credits) and play in the menu, race and derby.
-2. **Derby time limit.** After 4 minutes, the surviving car with the most points wins. Keep it, change it, or drop it?
-3. **Car shapes and the public repo.** The names are fictional and there are no badges, but the shapes deliberately follow a real car line. That is fine for a personal prototype; a commercial release needs a design review.
+2. **Derby time limit.** Answered: keep it. After 4 minutes, the surviving car with the most points wins.
+3. **Car shapes and the public repo.** Answered: the game is for personal play, not for release, so no design review is planned. The names stay fictional with no badges.
 
 ## Process notes
 
