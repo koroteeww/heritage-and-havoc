@@ -6,6 +6,7 @@ extends RefCounted
 const CARS := {
 	"demo_arcade": "res://cars/demo_arcade/car_data.tres",
 	"c64_coupe": "res://cars/c64_coupe/car_data.tres",
+	"c55_spyder": "res://cars/c55_spyder/car_data.tres",
 }
 
 
