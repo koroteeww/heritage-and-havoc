@@ -7,6 +7,7 @@ const CARS := {
 	"demo_arcade": "res://cars/demo_arcade/car_data.tres",
 	"c64_coupe": "res://cars/c64_coupe/car_data.tres",
 	"c85_transaxle": "res://cars/c85_transaxle/car_data.tres",
+	"c19_coupe": "res://cars/c19_coupe/car_data.tres",
 }
 
 
