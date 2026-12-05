@@ -1,0 +1,49 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_base.gd" id="1_base"]
+[ext_resource type="Resource" path="res://cars/c85_transaxle/car_data.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://cars/c85_transaxle/car.glb" id="3_model"]
+
+[sub_resource type="Curve" id="Curve_torque"]
+_data = [Vector2(0, 0.5), 0.0, 1.1, 0, 0, Vector2(0.4, 0.9), 0.5, 0.5, 0, 0, Vector2(0.62, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.86), -0.5, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(1.66, 0.5, 4.1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_cabin"]
+radius = 0.32
+height = 2.2
+
+[node name="C85Transaxle" type="RigidBody3D" node_paths=PackedStringArray("model")]
+script = ExtResource("1_base")
+data = ExtResource("2_data")
+model = NodePath("model")
+max_torque = 240.0
+max_rpm = 6600.0
+idle_rpm = 850.0
+torque_curve = SubResource("Curve_torque")
+motor_drag = 0.0025
+gear_ratios = Array[float]([3.5, 2.06, 1.4, 1.07, 0.83])
+final_drive = 3.89
+front_torque_split = 0.0
+front_weight_distribution = 0.5
+center_of_gravity_height_offset = -0.14
+front_tire_radius = 0.31
+front_tire_width = 205.0
+front_wheel_mass = 14.0
+rear_tire_radius = 0.31
+rear_tire_width = 205.0
+rear_wheel_mass = 14.0
+coefficient_of_drag = 0.35
+frontal_area = 1.85
+
+[node name="model" parent="." instance=ExtResource("3_model")]
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="Cabin" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.94, 0.45)
+shape = SubResource("CapsuleShape3D_cabin")
