@@ -29,10 +29,7 @@ var min_clearance := INF
 
 
 func arg(key: String, default: String) -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with(key + "="):
-			return a.substr(key.length() + 1)
-	return default
+	return RaceUtil.cmdline_arg(key, default)
 
 
 func _ready() -> void:

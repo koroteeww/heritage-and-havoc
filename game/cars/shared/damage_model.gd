@@ -17,6 +17,8 @@ const GLASS_DAMAGE := 55.0
 const MIN_POWER := 0.35
 const MIN_STEER := 0.6
 const PART_LIFETIME := 25.0
+const IMMUNE_META := "damage_immune_until"
+const IMMUNE_MS := 2000  ## grace after GO and after a reset
 const DENT_SHADER := preload("res://cars/shared/dent.gdshader")
 const DENT_PARTS := ["body", "bumper_front", "bumper_rear", "glass", "lights_front", "lights_rear", "trim"]
 
@@ -41,6 +43,11 @@ var _glass_broken := false
 
 static func of(c: Node) -> DamageModel:
 	return c.get_node_or_null("DamageModel") as DamageModel if c else null
+
+
+## No damage for `ms` milliseconds from now; a negative value means until further notice.
+static func grant_immunity(c: Node, ms: int = IMMUNE_MS) -> void:
+	c.set_meta(IMMUNE_META, (1 << 50) if ms < 0 else Time.get_ticks_msec() + ms)
 
 
 static func is_wrecked(c: Node) -> bool:
@@ -138,7 +145,7 @@ func _physics_process(_delta: float) -> void:
 	_prev_velocity = v
 	if wrecked:
 		return
-	if Time.get_ticks_msec() < int(car.get_meta("damage_immune_until", 0)):
+	if Time.get_ticks_msec() < int(car.get_meta(IMMUNE_META, 0)):
 		return
 	var state := PhysicsServer3D.body_get_direct_state(car.get_rid())
 	if state == null or state.get_contact_count() == 0:

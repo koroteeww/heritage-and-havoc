@@ -1,7 +1,7 @@
 class_name CarCatalog
 extends RefCounted
-## Looks up drivable cars. Reads the car roster when it exists and always
-## offers the vehicle addon's demo car as a fallback.
+## Looks up drivable cars in the car roster, with the vehicle addon's demo
+## car as a fallback for unknown ids.
 
 const DEMO_ID := "demo_arcade"
 const DEMO_SCENE := "res://addons/gevp/scenes/arcade_car.tscn"
@@ -26,11 +26,8 @@ static func ids() -> Array[String]:
 	return out
 
 
-static func data_for(id: String) -> Resource:
-	for d in all_data():
-		if d.id == id:
-			return d
-	return null
+static func data_for(id: String) -> CarData:
+	return CarRoster.data(id) if CarRoster.CARS.has(id) else null
 
 
 static func display_name(id: String) -> String:

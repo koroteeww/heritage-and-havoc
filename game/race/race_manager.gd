@@ -71,11 +71,12 @@ func player_entry() -> Dictionary:
 	return {}
 
 
-func offset_of(car: Node3D) -> float:
+## The race entry for a car, or an empty dictionary.
+func entry_of(car: Node) -> Dictionary:
 	for e in entries:
 		if e["car"] == car:
-			return e["offset"]
-	return 0.0
+			return e
+	return {}
 
 
 func is_racing() -> bool:
@@ -149,11 +150,11 @@ func _on_finished(entry: Dictionary) -> void:
 
 ## Marks a car out of the race (wrecked).
 func mark_dnf(car: Node3D) -> void:
-	for e in entries:
-		if e["car"] == car and not e["dnf"] and not e["tracker"].is_finished:
-			e["dnf"] = true
-			if e["is_player"]:
-				_player_out(e)
+	var e := entry_of(car)
+	if not e.is_empty() and not e["dnf"] and not e["tracker"].is_finished:
+		e["dnf"] = true
+		if e["is_player"]:
+			_player_out(e)
 
 
 func _player_out(entry: Dictionary) -> void:

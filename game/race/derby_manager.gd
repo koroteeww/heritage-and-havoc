@@ -1,10 +1,10 @@
+class_name DerbyManager
 extends Node
 ## Crash Derby rules: one point per damaging hit dealt, last car running
 ## wins. A time limit ends a stalled derby; then the surviving car with the
 ## most points wins.
 
 signal hit_scored(attacker: Node, points: int)
-signal derby_over
 
 const TIME_LIMIT := 240.0
 
@@ -75,7 +75,6 @@ func _end() -> void:
 	if over:
 		return
 	over = true
-	derby_over.emit()
 	if rm:
 		rm.finish_now()
 
@@ -100,7 +99,7 @@ func decorate_results(results: Array) -> Array:
 	var out: Array = []
 	var place := 1
 	for c in ranking():
-		var e := _entry_for(c)
+		var e := rm.entry_of(c)
 		if e.is_empty() or not by_name.has(e["name"]):
 			continue
 		var r: Dictionary = by_name[e["name"]]
@@ -110,13 +109,6 @@ func decorate_results(results: Array) -> Array:
 		out.append(r)
 		place += 1
 	return out
-
-
-func _entry_for(c: Node) -> Dictionary:
-	for e in rm.entries:
-		if e["car"] == c:
-			return e
-	return {}
 
 
 func hud_text() -> String:

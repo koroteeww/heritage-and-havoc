@@ -7,7 +7,7 @@ const ACCENT := Color(1.0, 0.78, 0.25)
 
 var rm: RaceManager
 var car: RigidBody3D
-var derby: Node
+var derby: DerbyManager
 
 var speed_gauge: Gauge
 var rpm_gauge: Gauge
@@ -49,17 +49,20 @@ class Gauge extends Control:
 			HORIZONTAL_ALIGNMENT_CENTER, r, 14, Color(1, 1, 1, 0.7))
 
 
-func bind(manager: RaceManager, player_car: RigidBody3D, derby_manager: Node) -> void:
+func bind(manager: RaceManager, player_car: RigidBody3D, derby_manager: DerbyManager) -> void:
 	rm = manager
 	car = player_car
 	derby = derby_manager
+	speed_gauge.max_value = 280.0
+	rpm_gauge.max_value = maxf(float(car.get("max_rpm")) / 1000.0 + 1.0, 8.0) if car.get("max_rpm") != null else 8.0
+	rpm_gauge.redline = (rpm_gauge.max_value - 1.0) / rpm_gauge.max_value
 	rm.countdown_tick.connect(func(v): _show("GO!" if v == 0 else str(v), 1.0 if v == 0 else 0.9))
 	rm.lap_completed.connect(_on_lap)
 	rm.final_lap.connect(func(e): if e["is_player"]: _show("FINAL LAP"))
 	rm.checkpoint_missed.connect(func(e): if e["is_player"]: _show("MISSED CHECKPOINT"))
 	rm.wrong_way_changed.connect(func(w): _sticky_wrong = w; if not w: notice.text = "")
 	rm.player_out.connect(_on_player_out)
-	if derby and derby.has_signal("hit_scored"):
+	if derby:
 		derby.hit_scored.connect(func(attacker, points): if attacker == car: _show("+%d" % points, 1.0))
 
 
@@ -148,9 +151,7 @@ func _on_player_out(entry: Dictionary) -> void:
 
 
 static func _fmt(t: float) -> String:
-	if t < 0.0 or t == INF:
-		return "--:--.--"
-	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
+	return RaceUtil.format_time(t, "--:--.--")
 
 
 func _process(delta: float) -> void:
@@ -158,13 +159,10 @@ func _process(delta: float) -> void:
 		return
 	var kmh := car.linear_velocity.length() * 3.6
 	speed_gauge.value = kmh
-	speed_gauge.max_value = 280.0
 	speed_gauge.queue_redraw()
 	speed_label.text = "%d" % roundi(kmh)
 	var rpm: float = float(car.get("motor_rpm")) if car.get("motor_rpm") != null else 0.0
 	rpm_gauge.value = rpm / 1000.0
-	rpm_gauge.max_value = maxf(float(car.get("max_rpm")) / 1000.0 + 1.0, 8.0) if car.get("max_rpm") != null else 8.0
-	rpm_gauge.redline = (rpm_gauge.max_value - 1.0) / rpm_gauge.max_value
 	rpm_gauge.queue_redraw()
 	var g = car.get("current_gear")
 	gear_label.text = "R" if g == -1 else ("N" if g == 0 else str(g))
@@ -178,7 +176,7 @@ func _process(delta: float) -> void:
 	best_label.visible = not is_derby
 	derby_label.visible = is_derby
 	if is_derby:
-		derby_label.text = derby.hud_text() if derby.has_method("hud_text") else ""
+		derby_label.text = derby.hud_text()
 	elif not p.is_empty():
 		var t: LapTracker = p["tracker"]
 		pos_label.text = "P%d / %d" % [rm.position_of(p), rm.entries.size()]

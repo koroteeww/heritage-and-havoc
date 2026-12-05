@@ -118,13 +118,13 @@ func _show_car() -> void:
 	preview_car = car
 	var d := CarCatalog.data_for(id)
 	name_label.text = CarCatalog.display_name(id)
-	era_label.text = ("%d  •  %s" % [d.era_year, d.description]) if d and d.get("description") else (str(d.era_year) if d else "Test car")
+	era_label.text = ("%d  •  %s" % [d.era_year, d.description]) if d and d.description != "" else (str(d.era_year) if d else "Test car")
 	for c in stats_box.get_children():
 		c.queue_free()
 	var top := CarCatalog.top_speed(id)
 	_stat("Top speed", top / 300.0, "%d km/h" % top)
 	if d:
-		_stat("Power", clampf(float(d.get("power_hp") if d.get("power_hp") else 200) / 450.0, 0.05, 1.0), "%d hp" % int(d.get("power_hp") if d.get("power_hp") else 0))
+		_stat("Power", clampf(d.power_hp / 450.0, 0.05, 1.0), "%d hp" % d.power_hp)
 		_stat("Weight", clampf(float(d.mass) / 1700.0, 0.05, 1.0), "%d kg" % int(d.mass))
 
 

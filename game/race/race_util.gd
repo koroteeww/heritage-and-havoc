@@ -27,3 +27,24 @@ static func car_transform_at(curve: Curve3D, length: float, offset: float, lift:
 static func set_car_layers(car: CollisionObject3D) -> void:
 	car.collision_layer = CAR_LAYER
 	car.collision_mask = WORLD_LAYER | CAR_LAYER
+
+
+## Value of a "key=value" argument given after "--" on the command line.
+static func cmdline_arg(key: String, default: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(key + "="):
+			return a.substr(key.length() + 1)
+	return default
+
+
+## Race time as m:ss.cc; negative or infinite times show the placeholder.
+static func format_time(t: float, placeholder: String = "--") -> String:
+	if t < 0.0 or t == INF:
+		return placeholder
+	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
+
+
+## Saves what the viewport shows after the next frame is drawn.
+static func save_screenshot(vp: Viewport, path: String) -> void:
+	await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png(path)

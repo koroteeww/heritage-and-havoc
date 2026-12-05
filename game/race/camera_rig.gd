@@ -19,11 +19,13 @@ var _snap := true
 func follow(car: Node3D) -> void:
 	target = car
 	_snap = true
+	fov = VIEWS[view]["fov"]
 
 
 func next_view() -> void:
 	view = (view + 1) % VIEWS.size()
 	_snap = true
+	fov = VIEWS[view]["fov"]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -35,7 +37,6 @@ func _physics_process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
 	var cfg: Dictionary = VIEWS[view]
-	fov = cfg["fov"]
 	# Direction from the car's heading on the ground plane, ignoring roll/pitch.
 	var fwd := -target.global_basis.z  # cars face -Z
 	fwd.y = 0.0

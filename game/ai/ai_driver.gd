@@ -16,12 +16,12 @@ const GRAVITY := 9.81
 var mode := Mode.RACE
 var track: Node  ## must provide curve, length, closest_offset(pos, last, window)
 var offset := -1.0
-var derby_targets: Array = []  ## candidate cars to chase in derby
+var cars: Array = []  ## every car in the event: derby targets and race traffic
 var player_car: Node3D
 var enabled := false
-var race_cars: Array = []  ## other cars to steer around in races
 var lane := 0.0  ## current sideways offset from the racing line, metres (+ = right)
 const MAX_LANE := 3.2
+const PLAYER_BIAS := 0.7  ## distance multiplier that makes the derby AI prefer the player
 const RAM_SPEED := 17.0  ## m/s the derby AI wants at impact
 const BACKOFF_TIME := 1.4
 var _shove_t := 0.0  ## time spent pushing slowly against something
@@ -66,7 +66,7 @@ static func pedals_for(current: float, target: float) -> Vector2:
 	return Vector2(0.15, 0.0)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not enabled or car == null or track == null:
 		return
 	if DamageModel.is_wrecked(car):
@@ -83,25 +83,27 @@ func _physics_process(_delta: float) -> void:
 		var victim := _pick_target()
 		var length: float = track.length
 		target_point = track.curve.sample_baked(fposmod(offset + derby_direction * (8.0 + speed * 0.5), length))
+		var chasing := false
 		if victim != null:
 			var to_v := car.global_transform.affine_inverse() * victim.global_position
 			var ahead := -to_v.z
 			if ahead > 2.0 and ahead < 32.0 and absf(to_v.x) < ahead * 1.2:
 				target_point = victim.global_position
+				chasing = true
 		# Ram cycle: charge, and when stuck shoving at low speed, back off and charge again.
 		var slow := speed < 3.0
-		_shove_t = _shove_t + _delta if (slow and _backoff_t <= 0.0) else 0.0
+		_shove_t = _shove_t + delta if (slow and _backoff_t <= 0.0) else 0.0
 		if _shove_t > 1.2:
 			_shove_t = 0.0
 			_backoff_t = BACKOFF_TIME
 		if _backoff_t > 0.0:
-			_backoff_t -= _delta
+			_backoff_t -= delta
 			var away := car.global_transform.affine_inverse() * target_point
 			# Reverse with the wheels turned so the car swings round to face the target.
 			_set_inputs(0.0, 1.0, -steering_for(away))
 			return
 		target_speed = RAM_SPEED * skill
-		if victim == null or target_point != victim.global_position:
+		if not chasing:
 			# Cruising the loop: slow enough for the figure-8 bends.
 			var near := fposmod(offset + derby_direction * (10.0 + speed * 0.9), length)
 			var far := fposmod(near + derby_direction * 20.0, length)
@@ -112,7 +114,7 @@ func _physics_process(_delta: float) -> void:
 		target_point = track.curve.sample_baked(fposmod(offset + look, length))
 		var tangent := _tangent(fposmod(offset + look, length))
 		var right := tangent.cross(Vector3.UP).normalized()
-		lane = move_toward(lane, choose_lane(_blockers(), lane, MAX_LANE), _delta * 2.5)
+		lane = move_toward(lane, choose_lane(_blockers(), lane, MAX_LANE), delta * 2.5)
 		target_point += right * lane
 		var near := fposmod(offset + 10.0 + speed * 0.9, length)
 		var far := fposmod(near + 25.0, length)
@@ -144,7 +146,7 @@ static func choose_lane(blockers: Array, current: float, max_lane: float) -> flo
 func _blockers() -> Array:
 	var out: Array = []
 	var inv := car.global_transform.affine_inverse()
-	for c in race_cars:
+	for c in cars:
 		if c == car or not is_instance_valid(c):
 			continue
 		var local: Vector3 = inv * c.global_position
@@ -164,12 +166,12 @@ func _tangent(at: float) -> Vector3:
 func _pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_score := INF
-	for c in derby_targets:
+	for c in cars:
 		if c == car or not is_instance_valid(c) or DamageModel.is_wrecked(c):
 			continue
 		var score: float = car.global_position.distance_to(c.global_position)
 		if c == player_car:
-			score *= 0.7  # slight bias toward the player
+			score *= PLAYER_BIAS
 		if score < best_score:
 			best_score = score
 			best = c

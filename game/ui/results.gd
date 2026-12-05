@@ -44,6 +44,4 @@ func _ready() -> void:
 
 
 static func _fmt(t: float) -> String:
-	if t < 0.0:
-		return "--"
-	return "%d:%05.2f" % [int(t) / 60, fmod(t, 60.0)]
+	return RaceUtil.format_time(t)

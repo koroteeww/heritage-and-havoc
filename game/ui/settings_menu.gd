@@ -38,8 +38,9 @@ func _ready() -> void:
 	v.add_child(UIStyle.label("Effects volume", 28))
 	sfx_slider = _slider(Settings.sfx_volume)
 	v.add_child(sfx_slider)
-	music_slider.value_changed.connect(func(_x): Settings.set_volumes(music_slider.value, sfx_slider.value))
-	sfx_slider.value_changed.connect(func(_x): Settings.set_volumes(music_slider.value, sfx_slider.value))
+	for s in [music_slider, sfx_slider]:
+		s.value_changed.connect(_on_volume_changed)
+		s.drag_ended.connect(func(_changed): Settings.save_settings())
 	v.add_child(UIStyle.button("Back", _back, 740))
 	_refresh()
 	if first:
@@ -54,6 +55,10 @@ func _slider(value: float) -> HSlider:
 	s.value = value
 	s.custom_minimum_size = Vector2(700, 30)
 	return s
+
+
+func _on_volume_changed(_value: float) -> void:
+	Settings.set_volumes(music_slider.value, sfx_slider.value, false)
 
 
 func _set_preset(level: int) -> void:

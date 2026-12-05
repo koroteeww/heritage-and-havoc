@@ -5,8 +5,6 @@ extends Node
 ## offset, facing forward, stopped, and lets other cars pass through it for
 ## a moment. Never touches lap state or damage.
 
-signal car_reset
-
 const FLIP_TIME := 2.0
 const STUCK_TIME := 3.0
 const STUCK_SPEED := 1.5
@@ -33,10 +31,6 @@ static func is_flipped(up: Vector3) -> bool:
 
 static func is_out_of_bounds(car_pos: Vector3, road_pos: Vector3) -> bool:
 	return car_pos.distance_to(road_pos) > OUT_OF_BOUNDS_DIST or car_pos.y < road_pos.y - 15.0
-
-
-func request_reset() -> void:
-	_pending = true
 
 
 func _physics_process(delta: float) -> void:
@@ -74,5 +68,4 @@ func _do_reset() -> void:
 	car.collision_layer = RaceUtil.GHOST_LAYER
 	car.collision_mask = RaceUtil.WORLD_LAYER
 	_ghost_t = GHOST_TIME
-	car.set_meta("damage_immune_until", Time.get_ticks_msec() + 2000)
-	car_reset.emit()
+	DamageModel.grant_immunity(car)

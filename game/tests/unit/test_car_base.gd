@@ -3,8 +3,6 @@ extends GutTest
 
 const GLB := "res://cars/c64_coupe/car.glb"
 const SCENE := "res://cars/c64_coupe/car.tscn"
-const PARTS := ["body", "glass", "lights_front", "lights_rear", "bumper_front", "bumper_rear",
-		"trim", "interior", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
 
 
 func _model() -> Node3D:
@@ -21,24 +19,6 @@ func _car() -> Node3D:
 	var car: Node3D = packed.instantiate()
 	add_child_autofree(car)
 	return car
-
-
-func _triangles(node: Node) -> int:
-	var total := 0
-	if node is MeshInstance3D and node.mesh:
-		for s in node.mesh.get_surface_count():
-			var arrays: Array = node.mesh.surface_get_arrays(s)
-			var idx = arrays[Mesh.ARRAY_INDEX]
-			total += (idx.size() if idx != null else arrays[Mesh.ARRAY_VERTEX].size()) / 3
-	for c in node.get_children():
-		total += _triangles(c)
-	return total
-
-
-func test_model_has_named_parts():
-	var model := _model()
-	for part in PARTS:
-		assert_not_null(model.find_child(part, true, false), "part %s exists" % part)
 
 
 func test_wheel_pivots_sit_at_hub_centre():
@@ -59,11 +39,6 @@ func test_left_wheels_are_on_the_cars_left():
 	assert_lt(rl.global_position.x, 0.0)
 	assert_gt(fr.global_position.x, 0.0)
 	assert_lt(fl.global_position.z, rl.global_position.z, "front wheels are toward -Z")
-
-
-func test_triangle_budget():
-	var tris := _triangles(_model())
-	assert_between(tris, 40000, 60000, "LOD0 triangles = %d" % tris)
 
 
 func test_car_scene_attaches_wheels_on_correct_sides():

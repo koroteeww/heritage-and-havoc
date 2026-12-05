@@ -19,11 +19,14 @@ func test_missing_folder_is_empty():
 	assert_eq(MusicScript.tracks_for("race", "res://does_not_exist").size(), 0)
 
 
-func test_play_context_with_no_files_stays_silent():
+func test_switching_to_a_context_with_no_files_drops_the_playlist():
 	var m = MusicScript.new()
 	add_child_autofree(m)
+	m._playlist = MusicScript.tracks_for("race", FIXTURES)
+	m._start_track(m._playlist[0])
 	m.play_context("nothing_here")
-	assert_eq(m.current_track(), "")
+	assert_eq(m.context, "nothing_here")
+	assert_true(m._playlist.is_empty(), "no track from the old context keeps playing in the new one")
 
 
 func test_same_track_is_not_restarted_twice():

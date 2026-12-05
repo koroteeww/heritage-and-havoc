@@ -374,7 +374,6 @@ func _build_road() -> void:
 		var end := mini(start + RINGS_PER_CHUNK, n)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var faces := PackedVector3Array()
 		var verts := 0
 		var prev_base := -1
 		for i in range(start, end + 1):
@@ -405,11 +404,8 @@ func _build_road() -> void:
 				mi.mesh = mesh
 				mi.material_override = materials["road"]
 				road_root.add_child(mi)
-				faces = mesh.get_faces()
-				var shape := ConcavePolygonShape3D.new()
-				shape.set_faces(faces)
 				var cs := CollisionShape3D.new()
-				cs.shape = shape
+				cs.shape = mesh.create_trimesh_shape()
 				body.add_child(cs)
 		start = end
 	if is_arena and not _crossing_offsets.is_empty():
@@ -463,10 +459,8 @@ func _build_crossing_plate(road_root: Node3D, body: StaticBody3D) -> void:
 	mi.mesh = mesh
 	mi.material_override = materials["road"]
 	road_root.add_child(mi)
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(mesh.get_faces())
 	var cs := CollisionShape3D.new()
-	cs.shape = shape
+	cs.shape = mesh.create_trimesh_shape()
 	body.add_child(cs)
 
 

@@ -57,10 +57,12 @@ func set_preset(level: int) -> void:
 	changed.emit()
 
 
-func set_volumes(music: float, sfx: float) -> void:
+## Applies volumes; pass save = false while a slider is still being dragged.
+func set_volumes(music: float, sfx: float, save: bool = true) -> void:
 	music_volume = clampf(music, 0.0, 1.0)
 	sfx_volume = clampf(sfx, 0.0, 1.0)
-	save_settings()
+	if save:
+		save_settings()
 	changed.emit()
 
 

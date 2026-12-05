@@ -13,10 +13,7 @@ var _shot_before := false
 
 
 func arg(key: String, default: String) -> String:
-	for x in OS.get_cmdline_user_args():
-		if x.begins_with(key + "="):
-			return x.substr(key.length() + 1)
-	return default
+	return RaceUtil.cmdline_arg(key, default)
 
 
 func _ready() -> void:
