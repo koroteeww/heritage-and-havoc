@@ -30,6 +30,17 @@ Conclusions:
 - The real game will cost more than this test (textures, smoke particles, 8 physics cars, CPU deformation, audio), so the budget below keeps 2× headroom.
 - The CPU (4 cores at 1.6 GHz) is the real limit for **crash deformation**. Keep each deformable body around 15k vertices or fewer.
 
+### Physics check (2026-12-05, Godot project)
+
+Six GEVP demo cars under full throttle on flat ground, Jolt at 120 ticks per second, contact monitoring on, Mobile renderer at real 1920×1080, 30 s:
+
+| Measure | Result |
+|---|---|
+| Physics time per frame (all six cars, 2 ticks) | 2.42 ms |
+| Average FPS | 57.9 (vsync-limited) |
+
+The CPU has plenty of room at 120 Hz, so the project keeps 120 physics ticks per second.
+
 ## Triangle budget (LOD0, authored in Forma)
 
 | Part | Triangles |

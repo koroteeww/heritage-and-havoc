@@ -1,0 +1,115 @@
+extends Node
+## Quality presets, volumes and their persistence.
+## Preset values follow docs/tech/performance-budget.md.
+
+signal changed
+
+const CONFIG_PATH := "user://settings.cfg"
+const OVERRIDE_PATH := "res://override.cfg"
+const DEFAULT_PRESET := 4
+
+const PRESETS := {
+	1: {"name": "Very low", "renderer": "gl_compatibility", "scale_3d": 0.67, "msaa": Viewport.MSAA_DISABLED,
+		"fxaa": false, "shadows": false, "shadow_splits": 0, "shadow_distance": 0.0, "glow": false,
+		"ssao": false, "car_lod_bias": 0.5},
+	2: {"name": "Low", "renderer": "mobile", "scale_3d": 0.67, "msaa": Viewport.MSAA_DISABLED,
+		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 50.0, "glow": false,
+		"ssao": false, "car_lod_bias": 0.5},
+	3: {"name": "Medium", "renderer": "mobile", "scale_3d": 0.83, "msaa": Viewport.MSAA_DISABLED,
+		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 100.0, "glow": true,
+		"ssao": false, "car_lod_bias": 1.0},
+	4: {"name": "High", "renderer": "mobile", "scale_3d": 1.0, "msaa": Viewport.MSAA_2X,
+		"fxaa": false, "shadows": true, "shadow_splits": 4, "shadow_distance": 150.0, "glow": true,
+		"ssao": false, "car_lod_bias": 1.0},
+	5: {"name": "Ultra", "renderer": "forward_plus", "scale_3d": 1.0, "msaa": Viewport.MSAA_4X,
+		"fxaa": false, "shadows": true, "shadow_splits": 4, "shadow_distance": 200.0, "glow": true,
+		"ssao": true, "car_lod_bias": 1.5},
+}
+
+var preset := DEFAULT_PRESET
+var music_volume := 0.8
+var sfx_volume := 0.9
+
+
+func _ready() -> void:
+	load_settings()
+	apply_to_viewport(get_viewport())
+
+
+static func preset_values(level: int) -> Dictionary:
+	return PRESETS.get(clampi(level, 1, 5), PRESETS[DEFAULT_PRESET])
+
+
+func current() -> Dictionary:
+	return preset_values(preset)
+
+
+## True when the chosen preset needs a different renderer than the one running.
+func needs_restart() -> bool:
+	return current()["renderer"] != RenderingServer.get_current_rendering_method()
+
+
+func set_preset(level: int) -> void:
+	preset = clampi(level, 1, 5)
+	write_renderer_override(ProjectSettings.globalize_path(OVERRIDE_PATH), preset)
+	apply_to_viewport(get_viewport())
+	save_settings()
+	changed.emit()
+
+
+func set_volumes(music: float, sfx: float) -> void:
+	music_volume = clampf(music, 0.0, 1.0)
+	sfx_volume = clampf(sfx, 0.0, 1.0)
+	save_settings()
+	changed.emit()
+
+
+## Godot fixes the renderer at startup, so the choice is written to
+## override.cfg and takes effect on the next launch.
+static func write_renderer_override(path: String, level: int) -> void:
+	var renderer: String = preset_values(level)["renderer"]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_warning("Could not write renderer override to %s" % path)
+		return
+	f.store_string('[rendering]\nrenderer/rendering_method="%s"\nrenderer/rendering_method.mobile="%s"\n' % [renderer, renderer])
+
+
+func apply_to_viewport(vp: Viewport) -> void:
+	if vp == null:
+		return
+	var v := current()
+	vp.scaling_3d_scale = v["scale_3d"]
+	vp.msaa_3d = v["msaa"]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if v["fxaa"] else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.mesh_lod_threshold = 1.0 / float(v["car_lod_bias"])
+
+
+## Applies shadow and post settings to a scene's sun and environment.
+func apply_to_world(sun: DirectionalLight3D, env: Environment) -> void:
+	var v := current()
+	if sun:
+		sun.shadow_enabled = v["shadows"]
+		sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			if v["shadow_splits"] >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+		sun.directional_shadow_max_distance = maxf(v["shadow_distance"], 1.0)
+	if env:
+		env.glow_enabled = v["glow"]
+		env.ssao_enabled = v["ssao"]
+
+
+func save_settings(path: String = CONFIG_PATH) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "preset", preset)
+	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.save(path)
+
+
+func load_settings(path: String = CONFIG_PATH) -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	preset = clampi(int(cfg.get_value("video", "preset", DEFAULT_PRESET)), 1, 5)
+	music_volume = float(cfg.get_value("audio", "music", music_volume))
+	sfx_volume = float(cfg.get_value("audio", "sfx", sfx_volume))

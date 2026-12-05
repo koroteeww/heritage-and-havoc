@@ -27,3 +27,6 @@ desktop.ini
 # Local AI / tooling settings
 .claude/settings.local.json
 .env
+
+# Godot runtime renderer override written by the settings screen
+game/override.cfg
