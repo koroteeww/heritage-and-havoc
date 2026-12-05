@@ -18,24 +18,24 @@ LENGTH = 4.52
 
 PROFILE = {
     # centreline top: nose, low bonnet, windscreen, roof, fastback, engine lid, tail
-    "top": [(0.0, 0.44), (0.06, 0.55), (0.20, 0.615), (0.60, 0.675), (1.00, 0.735), (1.40, 0.795),
+    "top": [(0.0, 0.50), (0.06, 0.58), (0.20, 0.625), (0.60, 0.675), (1.00, 0.735), (1.40, 0.795),
             (1.52, 0.82), (1.80, 1.03), (2.05, 1.205), (2.25, 1.275), (2.45, 1.30), (2.70, 1.29),
             (2.95, 1.255), (3.20, 1.195), (3.45, 1.12), (3.70, 1.05), (3.95, 0.995), (4.20, 0.96),
             (4.38, 0.94), (4.46, 0.90), (4.50, 0.80), (4.52, 0.70)],
-    "bottom": [(0.0, 0.30), (0.12, 0.19), (0.40, 0.14), (0.90, 0.13), (1.30, 0.12), (3.30, 0.12),
+    "bottom": [(0.0, 0.26), (0.12, 0.19), (0.40, 0.14), (0.90, 0.13), (1.30, 0.12), (3.30, 0.12),
                (3.80, 0.16), (4.25, 0.22), (4.52, 0.32)],
     # rise of the lower body corner above the bottom line
     "sill": [(0.0, 0.06), (4.52, 0.06)],
     "half_width": [(0.0, 0.66), (0.22, 0.82), (0.55, 0.885), (0.95, 0.895), (1.40, 0.885), (1.95, 0.865),
                    (2.55, 0.875), (3.00, 0.91), (3.40, 0.925), (3.85, 0.915), (4.25, 0.875), (4.52, 0.80)],
-    "widest_z": [(0.0, 0.42), (0.50, 0.50), (2.00, 0.52), (3.50, 0.56), (4.52, 0.52)],
+    "widest_z": [(0.0, 0.42), (0.50, 0.50), (2.00, 0.52), (3.40, 0.62), (4.52, 0.56)],
     # beltline (shoulder) height and its half-width as a fraction of the widest half-width
     "belt": [(0.0, 0.52), (0.25, 0.66), (0.90, 0.735), (1.50, 0.84), (2.00, 0.885), (2.60, 0.905),
              (3.10, 0.90), (3.60, 0.875), (4.10, 0.85), (4.40, 0.80), (4.52, 0.70)],
     "shoulder": [(0.0, 0.965), (4.52, 0.965)],
     # crown: front wing crest, then A-pillar and roof edge, then the wide rear hip
-    "crown_x": [(0.0, 0.56), (0.20, 0.68), (0.90, 0.71), (1.45, 0.72), (1.55, 0.72), (2.15, 0.60),
-                (2.75, 0.60), (3.10, 0.70), (3.45, 0.79), (3.95, 0.78), (4.52, 0.66)],
+    "crown_x": [(0.0, 0.56), (0.20, 0.68), (0.90, 0.71), (1.45, 0.72), (1.55, 0.72), (2.15, 0.58),
+                (2.75, 0.57), (3.10, 0.65), (3.45, 0.78), (3.95, 0.78), (4.52, 0.66)],
     "crown_z": [(0.0, 0.58), (0.12, 0.73), (0.35, 0.775), (0.90, 0.795), (1.45, 0.86), (2.15, 1.245),
                 (2.70, 1.245), (3.05, 1.08), (3.35, 0.96), (3.80, 0.925), (4.30, 0.905), (4.52, 0.72)],
     # inner point: bonnet edge between the wings, roof, engine lid; height relative to the top line
@@ -65,13 +65,13 @@ GLASS = {
     "windscreen": {"u_edge": 0.735, "base_centre": 1.56, "base_edge": 1.62, "top_centre": 2.16,
                    "top_edge": 2.22, "rows": 10, "cols": 18},
     "side": {"s0": 1.68, "s1": 3.22, "u_lo": 0.583, "u_hi": 0.705, "taper_s": 2.80, "rows": 24, "cols": 6},
-    "rear": {"s0": 2.86, "s1": 3.58, "u_edge": 0.84, "rows": 10, "cols": 14},
+    "rear": {"s0": 2.90, "s1": 3.80, "u_edge": 0.84, "rows": 10, "cols": 14},
 }
 
 LIGHTS = {
     # upright oval lamp in the wing crest; lens radius is the width, "oval" stretches it upward
-    "head": {"x": 0.63, "z": 0.68, "ring_r": 0.108, "lens_r": 0.094, "oval": 1.22, "depth": 0.22,
-             "proud": 0.006, "seat": 0.75, "tilt": 26},
+    "head": {"x": 0.63, "z": 0.665, "ring_r": 0.115, "lens_r": 0.101, "oval": 1.28, "depth": 0.16,
+             "proud": 0.016, "seat": 0.85, "tilt": 44},
     # slim light strips above the outer front intakes
     "indicator": {"x": 0.60, "z": 0.45, "size": (0.20, 0.03, 0.022)},
     # full-width tail light bar with a black band beneath it, wrapping round the tail corners
@@ -91,8 +91,8 @@ BUMPERS = {
 TRIM = {
     "sill": {"s0": 1.45, "s1": 3.00, "u0": 0.30, "u1": 0.325, "rows": 20},
     # engine-lid grille behind the rear window, then the stowed spoiler panel
-    "grille": {"s0": 3.66, "s1": 4.04, "u_edge": 0.93, "rows": 8, "cols": 12},
-    "spoiler": {"s0": 4.08, "s1": 4.36, "u_edge": 0.90, "rows": 6, "cols": 14},
+    "grille": {"s0": 3.86, "s1": 4.13, "u_edge": 0.93, "rows": 8, "cols": 12, "slats": 14},
+    "spoiler": {"s0": 4.16, "s1": 4.38, "u_edge": 0.90, "rows": 6, "cols": 14},
     "handle": {"s": 2.68, "z": 0.83},
     "mirror": {"s": 1.78, "z": 0.90, "side": -1},
 }
@@ -106,7 +106,7 @@ MATERIALS = {
     "glass": {"color": (0.05, 0.06, 0.08), "metallic": 0.2, "roughness": 0.05},
     # the generator's trim material; on this car sills, handles and mirrors are satin black
     "chrome": {"color": (0.06, 0.06, 0.07), "metallic": 0.3, "roughness": 0.45},
-    "lamp": {"color": (0.30, 0.32, 0.35), "metallic": 0.7, "roughness": 0.08},
+    "lamp": {"color": (0.55, 0.58, 0.62), "metallic": 0.7, "roughness": 0.08},
     "lamp_ring": {"color": (0.62, 0.64, 0.67), "metallic": 1.0, "roughness": 0.2},
     "drl": {"color": (0.95, 0.97, 1.0), "emissive": (0.95, 0.97, 1.0), "emissive_strength": 2.5},
     "lamp_housing": {"color": (0.04, 0.04, 0.05), "metallic": 0.4, "roughness": 0.3},
@@ -246,6 +246,15 @@ def customize(text, car, gen):
     T = TRIM
     pieces = [f"_sill_r | {mat(spec, 'chrome')}", f"_sill_l | {mat(spec, 'chrome')}",
               f"_grille | {mat(spec, 'grille')}"]
+    gr = T["grille"]
+    for k in range(gr["slats"]):
+        c = -1 + 2 * (k + 0.5) / gr["slats"]
+        u, side = 1 - abs(c) * (1 - gr["u_edge"]), 1 if c >= 0 else -1
+        p0, p1 = car.surface(gr["s0"] + 0.02, u, side, 0.012), car.surface(gr["s1"] - 0.02, u, side, 0.012)
+        pitch = math.degrees(math.atan2(p0[2] - p1[2], p0[1] - p1[1]))
+        mid = [(a + b) / 2 for a, b in zip(p0, p1)]
+        pieces.append(f"box(0.010, {fmt(math.dist(p0, p1))}, 0.014) | rot({fmt(pitch)}, 0, 0) "
+                      f"| move({fmt(mid[0])}, {fmt(mid[1])}, {fmt(mid[2])}) | {mat(spec, 'chrome')}")
     dh = T["handle"]
     for side in (1, -1):
         x = side * (car.surface_x(dh["s"], dh["z"]) + 0.003)
