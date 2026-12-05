@@ -110,7 +110,8 @@ func _spawn_cars() -> void:
 			var ai := AIDriver.new()
 			ai.name = "AIDriver"
 			ai.track = track
-			ai.skill = 1.0 if is_player else lerpf(0.86, 0.99, float(i) / maxf(count - 2, 1))
+			# Faster drivers start nearer the front so the field spreads out.
+			ai.skill = 1.0 if is_player else lerpf(0.99, 0.86, float(i) / maxf(count - 2, 1))
 			ai.pace_scale = clampf(player_speed / maxf(CarCatalog.top_speed(car_id), 1.0), 0.75, 1.25) if not is_player else 1.0
 			ai.mode = AIDriver.Mode.DERBY if GameSession.is_derby() else AIDriver.Mode.RACE
 			car.add_child(ai)
@@ -121,6 +122,7 @@ func _spawn_cars() -> void:
 		var ai: Node = car.get_node_or_null("AIDriver")
 		if ai:
 			ai.derby_targets = cars
+			ai.race_cars = cars
 			ai.player_car = player
 	rm.race_started.connect(_on_race_started)
 	rm.results_ready.connect(_on_results)

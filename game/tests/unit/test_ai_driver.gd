@@ -37,3 +37,19 @@ func test_pedals_brake_when_too_fast_and_throttle_when_slow():
 func test_radius_of_quarter_turn():
 	var r := AIDriver.radius_between(Vector3(0, 0, 1), Vector3(1, 0, 0), 25.0)
 	assert_almost_eq(r, 25.0 / (PI / 2.0), 0.01)
+
+
+func test_no_blockers_returns_to_racing_line():
+	assert_eq(AIDriver.choose_lane([], 0.2, 3.2), 0.0)
+
+
+func test_car_close_ahead_on_the_left_pulls_out_right():
+	assert_eq(AIDriver.choose_lane([Vector2(-0.5, 10.0)], 0.0, 3.2), 3.2)
+
+
+func test_car_close_ahead_on_the_right_pulls_out_left():
+	assert_eq(AIDriver.choose_lane([Vector2(0.8, 10.0)], 0.0, 3.2), -3.2)
+
+
+func test_car_far_ahead_or_behind_is_ignored():
+	assert_eq(AIDriver.choose_lane([Vector2(0.0, 40.0), Vector2(0.0, -5.0)], 0.0, 3.2), 0.0)

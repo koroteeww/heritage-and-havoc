@@ -19,6 +19,9 @@ var offset := -1.0
 var derby_targets: Array = []  ## candidate cars to chase in derby
 var player_car: Node3D
 var enabled := false
+var race_cars: Array = []  ## other cars to steer around in races
+var lane := 0.0  ## current sideways offset from the racing line, metres (+ = right)
+const MAX_LANE := 3.2
 
 @onready var car: RigidBody3D = get_parent()
 
@@ -81,6 +84,10 @@ func _physics_process(_delta: float) -> void:
 		var length: float = track.length
 		var look := 8.0 + speed * 0.55
 		target_point = track.curve.sample_baked(fposmod(offset + look, length))
+		var tangent := _tangent(fposmod(offset + look, length))
+		var right := tangent.cross(Vector3.UP).normalized()
+		lane = move_toward(lane, choose_lane(_blockers(), lane, MAX_LANE), _delta * 2.5)
+		target_point += right * lane
 		var near := fposmod(offset + 10.0 + speed * 0.9, length)
 		var far := fposmod(near + 25.0, length)
 		var r := radius_between(_tangent(near), _tangent(far), 25.0)
@@ -90,6 +97,34 @@ func _physics_process(_delta: float) -> void:
 	var p := pedals_for(speed, target_speed)
 	# Ease off the throttle while steering hard.
 	_set_inputs(p.x * (1.0 - absf(steer) * 0.35), p.y, steer)
+
+
+## Sideways offset to aim for, given cars ahead as (lateral m, distance ahead m)
+## pairs in this car's frame (+lateral = right). Pulls out to the side with more
+## room when someone is close ahead, otherwise drifts back to the racing line.
+static func choose_lane(blockers: Array, current: float, max_lane: float) -> float:
+	var nearest := INF
+	var their_lateral := 0.0
+	for b in blockers:
+		if b.y > 0.0 and b.y < 22.0 and absf(b.x - current) < 2.6 and b.y < nearest:
+			nearest = b.y
+			their_lateral = b.x
+	if nearest == INF:
+		return 0.0 if absf(current) < 0.5 else current * 0.9
+	var go_right := their_lateral <= 0.0
+	return max_lane if go_right else -max_lane
+
+
+func _blockers() -> Array:
+	var out: Array = []
+	var inv := car.global_transform.affine_inverse()
+	for c in race_cars:
+		if c == car or not is_instance_valid(c):
+			continue
+		var local: Vector3 = inv * c.global_position
+		# Cars face -Z: ahead is -z, right is +x.
+		out.append(Vector2(local.x, -local.z))
+	return out
 
 
 func _tangent(at: float) -> Vector3:
