@@ -9,6 +9,7 @@ const CARS := {
 	"c85_transaxle": "res://cars/c85_transaxle/car_data.tres",
 	"c19_coupe": "res://cars/c19_coupe/car_data.tres",
 	"c73_targa": "res://cars/c73_targa/car_data.tres",
+	"c55_spyder": "res://cars/c55_spyder/car_data.tres",
 }
 
 
