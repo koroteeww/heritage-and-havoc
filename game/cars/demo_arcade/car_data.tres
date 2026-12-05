@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "demo_arcade"
+display_name = "Demo Arcade"
+era_year = 2024
+scene_path = "res://addons/gevp/scenes/arcade_car.tscn"
+mass = 1500.0
+top_speed_kmh = 95.0
+paint_colors = PackedColorArray(1, 0.227451, 0.360134, 1)
