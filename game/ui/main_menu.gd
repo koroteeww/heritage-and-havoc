@@ -3,14 +3,15 @@ extends Control
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UIStyle.background(self)
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.add_theme_constant_override("separation", 16)
-	box.position = Vector2(-300, -330)
-	box.custom_minimum_size = Vector2(600, 0)
-	add_child(box)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(box)
 	box.add_child(UIStyle.title("HERITAGE & HAVOC", 84))
 	box.add_child(UIStyle.label("Classic sports cars. Scenic roads. Twisted metal.", 26, UIStyle.DIM))
 	var spacer := Control.new()
@@ -22,9 +23,9 @@ func _ready() -> void:
 	box.add_child(UIStyle.button("Settings", func(): get_tree().change_scene_to_file("res://ui/settings.tscn")))
 	box.add_child(UIStyle.button("Quit", func(): get_tree().quit()))
 	var hint := UIStyle.hint(UIStyle.controls_hint())
-	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hint.position = Vector2(30, -50)
 	add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hint.position += Vector2(30, -40)
 	race.grab_focus()
 	MusicPlayer.play_context("menu")
 

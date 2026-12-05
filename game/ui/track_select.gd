@@ -3,6 +3,11 @@ extends Control
 ## when the track folder has one, and the track length.
 
 const TRACKS := ["alpine_pass", "riviera_coast", "old_town"]
+const BLURBS := {
+	"alpine_pass": "A climbing mountain road at blue dusk: rock walls, guard rails, pine forest and one tight hairpin under snowy peaks.",
+	"riviera_coast": "Cliff-top coast road at sunset. Fast sweepers and esses between stone walls and the sea.",
+	"old_town": "Night run through an old stone town. Lit shop windows, striped kerbs, a hairpin and tight esses.",
+}
 
 var index := 0
 var name_label: Label
@@ -11,7 +16,7 @@ var preview: TextureRect
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UIStyle.background(self)
 	index = maxi(TRACKS.find(GameSession.track_id), 0)
 	var title := UIStyle.title("CHOOSE A ROAD", 56)
@@ -70,8 +75,7 @@ func _show() -> void:
 	var def_path := "res://tracks/%s/track_def.tres" % id
 	var def: Resource = load(def_path) if ResourceLoader.exists(def_path) else null
 	name_label.text = def.display_name if def and def.get("display_name") else id.capitalize()
-	var desc: String = def.get("description") if def and def.get("description") else ""
-	info_label.text = desc + ("\n\n%d laps" % GameSession.laps)
+	info_label.text = BLURBS.get(id, "") + ("\n\n%d laps" % GameSession.laps)
 	var img := "res://tracks/%s/preview.png" % id
 	preview.texture = load(img) if ResourceLoader.exists(img) else null
 

@@ -11,7 +11,7 @@ var stats_box: VBoxContainer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UIStyle.background(self)
 	ids = CarCatalog.ids()
 	index = maxi(ids.find(GameSession.car_id), 0)
@@ -29,6 +29,7 @@ func _ready() -> void:
 	sv.msaa_3d = Viewport.MSAA_2X
 	svc.add_child(sv)
 	preview_root = Node3D.new()
+	preview_root.rotation.y = PI * 0.8  # open on a front three-quarter view (cars face -Z)
 	sv.add_child(preview_root)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -69,7 +70,9 @@ func _ready() -> void:
 	panel.add_child(v)
 	name_label = UIStyle.title("", 44)
 	v.add_child(name_label)
-	era_label = UIStyle.label("", 26, UIStyle.DIM)
+	era_label = UIStyle.label("", 24, UIStyle.DIM)
+	era_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	era_label.custom_minimum_size = Vector2(560, 70)
 	v.add_child(era_label)
 	stats_box = VBoxContainer.new()
 	v.add_child(stats_box)

@@ -19,7 +19,8 @@ static func all_data() -> Array:
 static func ids() -> Array[String]:
 	var out: Array[String] = []
 	for d in all_data():
-		out.append(d.id)
+		if d.id != DEMO_ID:
+			out.append(d.id)
 	if out.is_empty():
 		out.append(DEMO_ID)
 	return out

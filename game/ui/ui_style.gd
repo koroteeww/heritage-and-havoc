@@ -23,8 +23,10 @@ static func background(parent: Control) -> void:
 	tex.height = 256
 	bg.texture = tex
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 static func title(text: String, size: int = 72) -> Label:
