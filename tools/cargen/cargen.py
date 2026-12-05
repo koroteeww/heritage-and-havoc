@@ -483,7 +483,13 @@ def write_forma(spec, car):
                                 ("wheel_rr", W["rear_s"], W["rear_track"] / 2, 1)):
         rot = ", rot=(0, 0, 180)" if side < 0 else ""
         out.append(f'{name} = inst(_wheel, at={pt((side * half, axle_y(s), r))}{rot}, name="{name}", group="car/wheels")')
-    return "\n".join(out) + "\n"
+    text = "\n".join(out) + "\n"
+    # Era-specific features (open cockpit, roll bar, pop-up lamps, light bars...) live in the
+    # car's own spec: customize(text, car, gen) may rewrite or extend the Forma source. `gen` is
+    # this module, for fmt/pt/mat and friends; axle_y(s) is car.L / 2 - s.
+    if hasattr(spec, "customize"):
+        text = spec.customize(text, car, sys.modules[__name__])
+    return text
 
 
 def turned_around(text):
