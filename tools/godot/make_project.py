@@ -63,6 +63,7 @@ def main():
         "[autoload]",
         'Settings="*res://autoload/settings.gd"',
         'GameSession="*res://autoload/game_session.gd"',
+        'MusicPlayer="*res://autoload/music_player.gd"',
         "",
         "[display]",
         "window/size/viewport_width=1920",
