@@ -2,19 +2,19 @@ extends GutTest
 
 
 func test_target_to_the_left_steers_positive():
-	assert_gt(AIDriver.steering_for(Vector3(5, 0, 20)), 0.0)
+	assert_gt(AIDriver.steering_for(Vector3(-5, 0, -20)), 0.0)
 
 
 func test_target_to_the_right_steers_negative():
-	assert_lt(AIDriver.steering_for(Vector3(-5, 0, 20)), 0.0)
+	assert_lt(AIDriver.steering_for(Vector3(5, 0, -20)), 0.0)
 
 
 func test_target_straight_ahead_steers_zero():
-	assert_almost_eq(AIDriver.steering_for(Vector3(0, 0, 30)), 0.0, 0.001)
+	assert_almost_eq(AIDriver.steering_for(Vector3(0, 0, -30)), 0.0, 0.001)
 
 
 func test_target_behind_steers_full_lock():
-	assert_almost_eq(absf(AIDriver.steering_for(Vector3(1, 0, -10))), 1.0, 0.001)
+	assert_almost_eq(absf(AIDriver.steering_for(Vector3(1, 0, 10))), 1.0, 0.001)
 
 
 func test_straight_is_faster_than_a_20m_hairpin():

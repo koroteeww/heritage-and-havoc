@@ -83,7 +83,7 @@ func _spawn_cars() -> void:
 		var g: Transform3D = grid[i]
 		var off: float = track.closest_offset(g.origin, -1.0)
 		var xf := RaceUtil.car_transform_at(track.curve, track.length, off, 0.0)
-		xf.origin = g.origin + Vector3.UP * 0.35
+		xf.origin = g.origin + Vector3.UP * 0.5  # grid slots sit at road level; lift to ride height
 		car.transform = xf
 		car.name = "Player" if is_player else "AI%d" % i
 		add_child(car)

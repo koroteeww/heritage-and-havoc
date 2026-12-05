@@ -171,7 +171,7 @@ func apply_impact(world_pos: Vector3, normal: Vector3, dv: float, by: Object = n
 	var dent := dent_for_dv(dv)
 	_add_impact(Vector4(local_pos.x, local_pos.y, local_pos.z, dent.y), Vector4(local_dir.x, local_dir.y, local_dir.z, dent.x))
 	damage = minf(damage + added, 100.0)
-	if local_pos.z > 0.0:
+	if local_pos.z < 0.0:  # cars face -Z
 		front_damage += added
 	else:
 		rear_damage += added

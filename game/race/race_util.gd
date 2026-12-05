@@ -7,8 +7,8 @@ const WORLD_LAYER := 1
 const GHOST_LAYER := 4
 
 
-## Transform on the curve at an offset: car +Z along the race direction,
-## lifted a little above the road.
+## Transform on the curve at an offset: the car's nose (-Z, Godot's forward)
+## along the race direction, lifted a little above the road.
 static func car_transform_at(curve: Curve3D, length: float, offset: float, lift: float = 0.6, lateral: float = 0.0) -> Transform3D:
 	var o := fposmod(offset, length)
 	var p := curve.sample_baked(o, true)
@@ -18,9 +18,9 @@ static func car_transform_at(curve: Curve3D, length: float, offset: float, lift:
 	if fwd.length() < 0.001:
 		fwd = Vector3.FORWARD
 	fwd = fwd.normalized()
-	var right := Vector3.UP.cross(fwd).normalized()  # car's local -X side
-	var basis := Basis(-right, Vector3.UP, fwd)  # columns: x=left, y=up, z=forward
-	return Transform3D(basis, p + Vector3.UP * lift - right * lateral)
+	var right := fwd.cross(Vector3.UP).normalized()
+	var basis := Basis(right, Vector3.UP, -fwd)  # columns: x=right, y=up, z=back
+	return Transform3D(basis, p + Vector3.UP * lift + right * lateral)
 
 
 ## Puts cars on the car layer so ghosting after a reset can exclude them.

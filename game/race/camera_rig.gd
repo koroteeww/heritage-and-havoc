@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	var cfg: Dictionary = VIEWS[view]
 	fov = cfg["fov"]
 	# Direction from the car's heading on the ground plane, ignoring roll/pitch.
-	var fwd := target.global_basis.z
+	var fwd := -target.global_basis.z  # cars face -Z
 	fwd.y = 0.0
 	if fwd.length() < 0.01:
 		fwd = _smoothed_dir

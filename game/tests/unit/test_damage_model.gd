@@ -17,7 +17,7 @@ func before_each():
 	var bumper := MeshInstance3D.new()
 	bumper.name = "bumper_front"
 	bumper.mesh = BoxMesh.new()
-	bumper.position = Vector3(0, 0, 2)
+	bumper.position = Vector3(0, 0, -2)
 	car.add_child(bumper)
 	var wheel := MeshInstance3D.new()
 	wheel.name = "wheel_fl"
@@ -30,14 +30,14 @@ func before_each():
 
 
 func test_tap_below_threshold_does_nothing():
-	dm.apply_impact(Vector3(0, 0, 2), Vector3.BACK, 2.0)
+	dm.apply_impact(Vector3(0, 0, -2), Vector3.BACK, 2.0)
 	assert_eq(dm.damage, 0.0)
 	assert_eq(dm.impact_points.size(), 0)
 
 
 func test_harder_hit_dents_deeper():
 	assert_gt(DamageModel.dent_for_dv(15.0).x, DamageModel.dent_for_dv(8.0).x)
-	dm.apply_impact(Vector3(0, 0, 2), Vector3.BACK, 15.0)
+	dm.apply_impact(Vector3(0, 0, -2), Vector3.BACK, 15.0)
 	assert_eq(dm.impact_points.size(), 1)
 	assert_gt(dm.damage, 0.0)
 
@@ -65,7 +65,7 @@ func test_immunity_blocks_damage_from_contacts():
 func test_thirty_third_impact_overwrites_the_oldest():
 	for i in 33:
 		dm.damage = 0.0
-		dm.apply_impact(Vector3(0, 0, 2), Vector3.BACK, 4.0 + i * 0.01)
+		dm.apply_impact(Vector3(0, 0, -2), Vector3.BACK, 4.0 + i * 0.01)
 	assert_eq(dm.impact_points.size(), DamageModel.MAX_IMPACTS)
 	assert_almost_eq(dm.impact_dirs[0].w, DamageModel.dent_for_dv(4.0 + 32 * 0.01).x, 0.0001)
 
@@ -74,7 +74,7 @@ func test_full_damage_wrecks_the_car():
 	var wrecked := [false]
 	dm.wrecked_changed.connect(func(w): wrecked[0] = w)
 	for i in 6:
-		dm.apply_impact(Vector3(0, 0, -2), Vector3.FORWARD, 25.0)
+		dm.apply_impact(Vector3(0, 0, 2), Vector3.FORWARD, 25.0)
 	assert_eq(dm.damage, 100.0)
 	assert_true(dm.wrecked)
 	assert_true(wrecked[0])
@@ -94,7 +94,7 @@ func test_bumper_detaches_once():
 	var detached: Array = []
 	dm.part_detached.connect(func(n): detached.append(n))
 	for i in 3:
-		dm.apply_impact(Vector3(0, 0, 2), Vector3.BACK, 14.0)
+		dm.apply_impact(Vector3(0, 0, -2), Vector3.BACK, 14.0)
 	assert_eq(detached.count("bumper_front"), 1)
 
 

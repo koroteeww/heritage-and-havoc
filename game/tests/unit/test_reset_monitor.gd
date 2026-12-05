@@ -36,7 +36,7 @@ func test_reset_transform_is_on_curve_upright_and_facing_along_it():
 	assert_almost_eq(xf.origin.distance_to(on_curve + Vector3.UP * 0.8), 0.0, 0.01)
 	assert_almost_eq(xf.basis.y.dot(Vector3.UP), 1.0, 0.001)
 	var tangent := (c.sample_baked(52.0, true) - on_curve).normalized()
-	assert_gt(xf.basis.z.dot(tangent), 0.99, "car +Z points along the race direction")
+	assert_gt((-xf.basis.z).dot(tangent), 0.99, "the car's nose (-Z) points along the race direction")
 
 
 func test_reset_keeps_lap_state_and_zeroes_velocity():

@@ -24,11 +24,13 @@ var enabled := false
 
 
 ## Steering input for a target point in the car's local space.
-## GEVP cars drive along local +Z and positive steering turns left (+X).
+## Cars face -Z (Godot's forward); positive steering turns left (-X).
 static func steering_for(local_target: Vector3, gain: float = 1.6) -> float:
-	var angle := atan2(local_target.x, maxf(local_target.z, 0.1))
-	if local_target.z < 0.0:
-		angle = signf(local_target.x if absf(local_target.x) > 0.01 else 1.0) * PI * 0.5
+	var ahead := -local_target.z
+	var left := -local_target.x
+	var angle := atan2(left, maxf(ahead, 0.1))
+	if ahead < 0.0:
+		angle = signf(left if absf(left) > 0.01 else 1.0) * PI * 0.5
 	return clampf(angle * gain, -1.0, 1.0)
 
 
