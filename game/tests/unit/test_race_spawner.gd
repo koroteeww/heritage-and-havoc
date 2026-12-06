@@ -84,6 +84,26 @@ func test_every_car_has_damage_sounds_and_reset():
 		assert_not_null(c.get_node_or_null("ResetMonitor"))
 
 
+func test_ai_drivers_come_from_the_roster_with_a_name_tag():
+	var sp := _spawn()
+	var roster_names := DriverRoster.DRIVERS.map(func(d): return d["name"])
+	for i in 5:
+		assert_has(roster_names, rm.entries[i]["name"])
+		var tag := sp.cars[i].get_node_or_null("NameTag") as NameTag
+		assert_not_null(tag)
+		assert_true(tag.text.contains(rm.entries[i]["name"]))
+	assert_null(sp.player.get_node_or_null("NameTag"))
+
+
+func test_ai_drivers_race_with_their_persona_but_the_autopilot_player_does_not():
+	var sp := _spawn(true)
+	var reference: AIDriver = sp.player.get_node("AIDriver")
+	assert_false(reference.persona_set, "the pace reference drives without a persona")
+	assert_eq(reference.mistake_per_corner, 0.0)
+	for i in 5:
+		assert_true((sp.cars[i].get_node("AIDriver") as AIDriver).persona_set)
+
+
 func test_ai_names_are_unique_within_the_race():
 	_spawn()
 	var names := {}

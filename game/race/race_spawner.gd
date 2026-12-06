@@ -3,17 +3,19 @@ extends RefCounted
 ## Puts every car of a race on the grid with its race nodes: damage, sounds,
 ## resets, and a keyboard controller or an AI driver. Controllers and reset
 ## monitors stay off until the race starts; they are listed in `to_enable`.
+## Each AI car gets a rival from the driver roster, with a persona and a name tag.
 
-const AI_NAMES := ["Lena Vogt", "Marco Bellini", "Henri Dubois", "Kaito Mori", "Sofia Lind",
-	"Pieter Smit", "Ana Costa", "Jonas Brandt"]
 const GRID_LIFT := 0.5  ## grid slots sit at road level; cars spawn at ride height
 const DERBY_DAMAGE_SCALE := 1.8
+const DEFAULT_ROOF := 1.3  ## m, for a car without meshes
+const DEFAULT_ERA := 1990  ## for a car without car data
 
 var root: Node
 var track: Node
 var rm: RaceManager
 var autopilot := false
 var derby := false
+var roster_seed := -1  ## negative picks a new field of rivals every race
 
 var cars: Array = []
 var player: RigidBody3D
@@ -26,19 +28,31 @@ func spawn(player_car_id: String, ai_ids: Array[String], grid: Array) -> void:
 	var count: int = mini(1 + ai_ids.size(), grid.size())
 	var player_slot := count - 1  # the player starts at the back of the grid
 	var player_speed := CarCatalog.top_speed(player_car_id)
+	var eras := []
+	for i in player_slot:
+		var d := CarCatalog.data_for(ai_ids[i])
+		eras.append(d.era_year if d else DEFAULT_ERA)
+	var rivals := DriverRoster.pick(eras, roster_seed)
 	for i in count:
 		var is_player := i == player_slot
 		var car_id: String = player_car_id if is_player else ai_ids[i]
-		var name: String = "You" if is_player else AI_NAMES[i % AI_NAMES.size()]
+		var persona: Dictionary = {} if is_player else rivals[i]
+		var name: String = "You" if is_player else persona["name"]
 		var car := _place_car(car_id, 0 if is_player else (i % 3) + 1, grid[i], "Player" if is_player else "AI%d" % i)
 		var entry := rm.add_car(car, name, is_player, car_id)
 		_attach_race_nodes(car, entry, is_player and not autopilot)
+		if not is_player:
+			NameTag.create(car, name, persona["country"], _roof_height(car))
 		if is_player and not autopilot:
 			_add_controller(car, PlayerController.new())
 		else:
 			# Faster drivers start nearer the front so the field spreads out.
 			var skill := 1.0 if is_player else lerpf(0.97, 0.84, float(i) / maxf(count - 2, 1))
-			_add_ai(car, skill, player_speed / 3.6, 1.0 if i % 2 == 0 else -1.0)
+			var ai := _add_ai(car, skill, player_speed / 3.6, 1.0 if i % 2 == 0 else -1.0)
+			# The autopilot player is the pace reference, so it races without a persona.
+			if not is_player:
+				ai.apply_persona(persona["aggression"], persona["consistency"],
+					roster_seed * 31 + i if roster_seed >= 0 else randi())
 		if is_player:
 			player = car
 		cars.append(car)
@@ -85,7 +99,17 @@ func _add_controller(car: RigidBody3D, pc: Node) -> void:
 	to_enable.append(pc)
 
 
-func _add_ai(car: RigidBody3D, skill: float, speed_cap_ms: float, derby_direction: float) -> void:
+## Height of the top of the car's meshes above its origin, in the car's frame.
+static func _roof_height(car: Node3D) -> float:
+	var top := -INF
+	var to_car := car.global_transform.affine_inverse()
+	for mi in car.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = (to_car * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
+		top = maxf(top, box.end.y)
+	return top if top > -INF else DEFAULT_ROOF
+
+
+func _add_ai(car: RigidBody3D, skill: float, speed_cap_ms: float, derby_direction: float) -> AIDriver:
 	var ai := AIDriver.new()
 	ai.name = "AIDriver"
 	ai.track = track
@@ -97,3 +121,4 @@ func _add_ai(car: RigidBody3D, skill: float, speed_cap_ms: float, derby_directio
 	car.add_child(ai)
 	drivers.append(ai)
 	to_enable.append(ai)
+	return ai

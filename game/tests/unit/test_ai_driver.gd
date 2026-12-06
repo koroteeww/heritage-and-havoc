@@ -63,3 +63,61 @@ func test_part_way_out_with_the_car_still_ahead_keeps_pulling_out():
 func test_alongside_in_the_passing_lane_holds_the_lane():
 	# Fully out at 3.2 m; the car on the racing line is beside us, not in our path.
 	assert_eq(AIDriver.choose_lane([Vector2(-3.2, 10.0)], 3.2, 3.2), 3.2)
+
+
+func test_neutral_aggression_keeps_the_default_overtake_and_derby_knobs():
+	assert_almost_eq(AIDriver.overtake_look_ahead(0.5), AIDriver.LOOK_AHEAD, 0.001)
+	assert_almost_eq(AIDriver.overtake_gap(0.5), AIDriver.PATH_HALF_WIDTH, 0.001)
+	assert_almost_eq(AIDriver.derby_player_bias(0.5), 0.7, 0.001)
+	assert_almost_eq(AIDriver.derby_ram_speed(0.5), 17.0, 0.001)
+
+
+func test_higher_aggression_looks_further_and_accepts_a_tighter_gap():
+	assert_gt(AIDriver.overtake_look_ahead(0.9), AIDriver.overtake_look_ahead(0.1))
+	assert_lt(AIDriver.overtake_gap(0.9), AIDriver.overtake_gap(0.1))
+
+
+func test_an_aggressive_driver_pulls_out_for_a_car_further_ahead():
+	var far_car := [Vector2(0.0, 25.0)]
+	var bold := AIDriver.choose_lane(far_car, 0.0, 3.2, AIDriver.overtake_look_ahead(1.0), AIDriver.overtake_gap(1.0))
+	var timid := AIDriver.choose_lane(far_car, 0.0, 3.2, AIDriver.overtake_look_ahead(0.0), AIDriver.overtake_gap(0.0))
+	assert_ne(bold, 0.0)
+	assert_eq(timid, 0.0)
+
+
+func test_an_aggressive_driver_squeezes_past_a_car_that_a_timid_one_steers_around():
+	var offset_car := [Vector2(2.4, 10.0)]
+	var bold := AIDriver.choose_lane(offset_car, 0.0, 3.2, AIDriver.overtake_look_ahead(1.0), AIDriver.overtake_gap(1.0))
+	var timid := AIDriver.choose_lane(offset_car, 0.0, 3.2, AIDriver.overtake_look_ahead(0.0), AIDriver.overtake_gap(0.0))
+	assert_eq(bold, 0.0)
+	assert_eq(timid, -3.2)
+
+
+func test_aggressive_derby_drivers_hunt_the_player_harder_and_ram_faster():
+	assert_lt(AIDriver.derby_player_bias(1.0), AIDriver.derby_player_bias(0.0))
+	assert_gt(AIDriver.derby_ram_speed(1.0), AIDriver.derby_ram_speed(0.0))
+
+
+func test_mistake_chance_is_zero_for_a_perfectly_consistent_driver():
+	assert_eq(AIDriver.mistake_chance(1.0), 0.0)
+	assert_almost_eq(AIDriver.mistake_chance(0.0), AIDriver.MAX_MISTAKE_CHANCE, 0.0001)
+	assert_lt(AIDriver.mistake_chance(0.8), AIDriver.mistake_chance(0.3))
+
+
+func test_apply_persona_sets_the_driver_knobs():
+	var ai := AIDriver.new()
+	ai.apply_persona(1.0, 0.0, 5)
+	assert_almost_eq(ai.look_ahead, AIDriver.overtake_look_ahead(1.0), 0.001)
+	assert_almost_eq(ai.path_half_width, AIDriver.overtake_gap(1.0), 0.001)
+	assert_almost_eq(ai.player_bias, AIDriver.derby_player_bias(1.0), 0.001)
+	assert_almost_eq(ai.ram_speed, AIDriver.derby_ram_speed(1.0), 0.001)
+	assert_almost_eq(ai.mistake_per_corner, AIDriver.MAX_MISTAKE_CHANCE, 0.0001)
+	ai.free()
+
+
+func test_a_driver_without_a_persona_makes_no_mistakes():
+	var ai := AIDriver.new()
+	assert_eq(ai.mistake_per_corner, 0.0)
+	assert_almost_eq(ai.player_bias, 0.7, 0.001)
+	assert_almost_eq(ai.ram_speed, 17.0, 0.001)
+	ai.free()

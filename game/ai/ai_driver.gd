@@ -21,9 +21,27 @@ var player_car: Node3D
 var enabled := false
 var lane := 0.0  ## current sideways offset from the racing line, metres (+ = right)
 const MAX_LANE := 3.2
-const PLAYER_BIAS := 0.7  ## distance multiplier that makes the derby AI prefer the player
-const RAM_SPEED := 17.0  ## m/s the derby AI wants at impact
+const LOOK_AHEAD := 22.0  ## m ahead a car counts as one to overtake (neutral driver)
+const PATH_HALF_WIDTH := 2.6  ## m either side of our path a car counts as in the way (neutral driver)
+const MAX_MISTAKE_CHANCE := 0.12  ## chance per corner of a small mistake for the least consistent driver
+const CORNER_RADIUS := 120.0  ## m; a tighter bend ahead counts as a corner for mistakes
+const LATE_BRAKE_FACTOR := 1.06  ## target speed multiplier while braking late
+const LATE_BRAKE_TIME := 0.8
+const WIDE_LINE := 1.6  ## m pushed to the outside of the corner on a wide line
+const WIDE_TIME := 1.5
 const BACKOFF_TIME := 1.4
+## Persona knobs; the defaults are a neutral driver with no mistakes.
+var look_ahead := LOOK_AHEAD
+var path_half_width := PATH_HALF_WIDTH
+var player_bias := 0.7  ## distance multiplier that makes the derby AI prefer the player
+var ram_speed := 17.0  ## m/s the derby AI wants at impact
+var mistake_per_corner := 0.0
+var persona_set := false
+var _rng := RandomNumberGenerator.new()
+var _in_corner := false
+var _late_brake_t := 0.0
+var _wide_t := 0.0
+var _wide_dir := 0.0
 var _shove_t := 0.0  ## time spent pushing slowly against something
 var _backoff_t := 0.0  ## time left reversing away before the next charge
 var derby_direction := 1.0  ## +1 drives the arena loop forwards, -1 backwards (head-on traffic)
@@ -54,6 +72,43 @@ static func radius_between(t1: Vector3, t2: Vector3, distance: float) -> float:
 	if ang < 0.001:
 		return 100000.0
 	return distance / ang
+
+
+## How far ahead (m) a car is considered for overtaking: bolder drivers look further.
+static func overtake_look_ahead(aggression: float) -> float:
+	return lerpf(16.0, 28.0, aggression)
+
+
+## Half-width (m) of the path a car ahead must be in before we pull out:
+## bolder drivers accept a tighter gap and squeeze past.
+static func overtake_gap(aggression: float) -> float:
+	return lerpf(3.0, 2.2, aggression)
+
+
+## Derby distance multiplier for the player as a target: lower hunts the player more.
+static func derby_player_bias(aggression: float) -> float:
+	return lerpf(0.85, 0.55, aggression)
+
+
+## Derby speed (m/s) wanted at impact.
+static func derby_ram_speed(aggression: float) -> float:
+	return lerpf(15.0, 19.0, aggression)
+
+
+## Chance of a small mistake (a late brake or a wide line) per corner.
+static func mistake_chance(consistency: float) -> float:
+	return (1.0 - clampf(consistency, 0.0, 1.0)) * MAX_MISTAKE_CHANCE
+
+
+## Sets how this driver races from persona traits (each 0 to 1).
+func apply_persona(aggression: float, consistency: float, seed: int) -> void:
+	look_ahead = overtake_look_ahead(aggression)
+	path_half_width = overtake_gap(aggression)
+	player_bias = derby_player_bias(aggression)
+	ram_speed = derby_ram_speed(aggression)
+	mistake_per_corner = mistake_chance(consistency)
+	_rng.seed = seed
+	persona_set = true
 
 
 ## Throttle and brake for reaching target speed from current speed.
@@ -102,7 +157,7 @@ func _physics_process(delta: float) -> void:
 			# Reverse with the wheels turned so the car swings round to face the target.
 			_set_inputs(0.0, 1.0, -steering_for(away))
 			return
-		target_speed = RAM_SPEED * skill
+		target_speed = ram_speed * skill
 		if not chasing:
 			# Cruising the loop: slow enough for the figure-8 bends.
 			var near := fposmod(offset + derby_direction * (10.0 + speed * 0.9), length)
@@ -114,12 +169,18 @@ func _physics_process(delta: float) -> void:
 		target_point = track.curve.sample_baked(fposmod(offset + look, length))
 		var tangent := _tangent(fposmod(offset + look, length))
 		var right := tangent.cross(Vector3.UP).normalized()
-		lane = move_toward(lane, choose_lane(_blockers(), lane, MAX_LANE), delta * 2.5)
-		target_point += right * lane
+		lane = move_toward(lane, choose_lane(_blockers(), lane, MAX_LANE, look_ahead, path_half_width), delta * 2.5)
 		var near := fposmod(offset + 10.0 + speed * 0.9, length)
 		var far := fposmod(near + 25.0, length)
-		var r := radius_between(_tangent(near), _tangent(far), 25.0)
-		target_speed = minf(corner_speed(r, lateral_grip_g, skill, max_speed_ms), speed_cap_ms * skill)
+		var t_near := _tangent(near)
+		var t_far := _tangent(far)
+		var r := radius_between(t_near, t_far, 25.0)
+		_update_mistakes(delta, r, t_near.cross(t_far).y)
+		var corner_v := corner_speed(r, lateral_grip_g, skill, max_speed_ms)
+		if _late_brake_t > 0.0:
+			corner_v *= LATE_BRAKE_FACTOR  # carries too much speed into the bend
+		target_speed = minf(corner_v, speed_cap_ms * skill)
+		target_point += right * (lane + _wide_dir * WIDE_LINE * clampf(_wide_t, 0.0, 1.0))
 	var local := car.global_transform.affine_inverse() * target_point
 	var steer := steering_for(local)
 	var p := pedals_for(speed, target_speed)
@@ -127,22 +188,40 @@ func _physics_process(delta: float) -> void:
 	_set_inputs(p.x * (1.0 - absf(steer) * 0.35), p.y, steer)
 
 
+## Rolls for a small mistake on entering each corner and counts down the current one.
+## `turn` is positive for a left-hand bend, which sends a wide line to the right.
+func _update_mistakes(delta: float, radius: float, turn: float) -> void:
+	_late_brake_t = maxf(_late_brake_t - delta, 0.0)
+	_wide_t = maxf(_wide_t - delta, 0.0)
+	var cornering := radius < CORNER_RADIUS
+	if cornering and not _in_corner and mistake_per_corner > 0.0 and _rng.randf() < mistake_per_corner:
+		if _rng.randf() < 0.5:
+			_late_brake_t = LATE_BRAKE_TIME
+		else:
+			_wide_t = WIDE_TIME
+			_wide_dir = signf(turn)
+	_in_corner = cornering
+
+
 ## Sideways offset from the racing line to aim for, given cars ahead as
 ## (lateral m, distance ahead m) pairs in this car's frame (+lateral = right) and
 ## the current offset from the line. Pulls out to the side with more room when a
 ## car is close ahead in our path, holds the passing lane while that car is still
-## alongside or just ahead, otherwise drifts back to the racing line.
-static func choose_lane(blockers: Array, current: float, max_lane: float) -> float:
+## alongside or just ahead, otherwise drifts back to the racing line. Only cars
+## within `look_ahead` metres count, and a car is in our path when it is less than
+## `half_width` metres to either side.
+static func choose_lane(blockers: Array, current: float, max_lane: float,
+		look_ahead: float = LOOK_AHEAD, half_width: float = PATH_HALF_WIDTH) -> float:
 	var nearest := INF
 	var their_line_offset := 0.0
 	var alongside := false
 	for b in blockers:
-		if b.y <= 0.0 or b.y >= 22.0:
+		if b.y <= 0.0 or b.y >= look_ahead:
 			continue
-		if absf(b.x) < 2.6 and b.y < nearest:  # in our path (car frame)
+		if absf(b.x) < half_width and b.y < nearest:  # in our path (car frame)
 			nearest = b.y
 			their_line_offset = b.x + current
-		elif absf(b.x + current) < 2.6:  # on the racing line, beside our path
+		elif absf(b.x + current) < half_width:  # on the racing line, beside our path
 			alongside = true
 	if nearest < INF:
 		return max_lane if their_line_offset <= 0.0 else -max_lane
@@ -179,7 +258,7 @@ func _pick_target() -> Node3D:
 			continue
 		var score: float = car.global_position.distance_to(c.global_position)
 		if c == player_car:
-			score *= PLAYER_BIAS
+			score *= player_bias
 		if score < best_score:
 			best_score = score
 			best = c
