@@ -493,3 +493,23 @@ func test_old_town_building_footprints_do_not_overlap():
 						gut.p("first overlap: %s and %s" % [boxes[i], boxes[j]])
 					overlaps += 1
 	assert_eq(overlaps, 0, "building footprints overlap %d times" % overlaps)
+
+
+func _probe_count(level: int) -> int:
+	var settings := get_node("/root/Settings")
+	var saved: int = settings.preset
+	# Set the field directly: set_preset() would write the renderer override and the user's settings.
+	settings.preset = level
+	var d := _def("crash_arena")
+	var b := _build(d, Vector3(0, 0, -9000))
+	settings.preset = saved
+	return b.find_children("*", "ReflectionProbe", true, false).size()
+
+
+func test_low_preset_builds_no_reflection_probe():
+	assert_eq(_probe_count(2), 0, "Low makes no probe")
+	assert_eq(_probe_count(3), 0, "Medium makes no probe")
+
+
+func test_high_preset_builds_one_reflection_probe():
+	assert_eq(_probe_count(4), 1, "High makes one probe")
