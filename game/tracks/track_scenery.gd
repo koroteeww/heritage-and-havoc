@@ -7,6 +7,9 @@ extends RefCounted
 const LAMP_SPACING := 26.0
 const CELL := 250.0
 const BUILDING_SHADER := preload("res://tracks/building.gdshader")
+## Building footprints are bucketed in cells this size, and kept this far apart.
+const FOOT_CELL := 32.0
+const FOOT_GAP := 0.5
 
 var b: TrackBuilder
 var d: TrackDef
@@ -20,6 +23,8 @@ var interior_tris := PackedVector3Array()
 var meshes := {}
 var mats := {}
 var batches := {}
+## Cell -> footprints (2D boxes) of the buildings placed so far.
+var footprints := {}
 
 
 static func build(builder: TrackBuilder) -> void:
@@ -92,6 +97,7 @@ func _find_inside_side() -> int:
 func _max_reach(i: int, side: int) -> float:
 	var n := b.ring_frames.size()
 	var f := b.ring_frames[i]
+	var edge := b.edge_lateral(i, side)
 	var fp := -b.ring_frames[(i - 2 + n) % n].basis.z
 	var fn := -b.ring_frames[(i + 2) % n].basis.z
 	var limit := 90.0
@@ -99,14 +105,14 @@ func _max_reach(i: int, side: int) -> float:
 	if ang > 0.001:
 		var turn_inside := 1 if fp.cross(fn).y < 0.0 else -1
 		if side == turn_inside:
-			limit = minf(limit, maxf(1.5, 0.7 * (4.0 * TrackBuilder.RING_STEP / ang) - b.half_total))
+			limit = minf(limit, maxf(1.5, 0.7 * (4.0 * TrackBuilder.RING_STEP / ang) - edge))
 	var hout := _flat(f.basis.x) * side
 	var ok := 1.5
 	for lat: float in [6.0, 12.0, 20.0, 30.0, 45.0, 65.0, 90.0]:
 		if lat > limit:
 			return maxf(ok, limit)
-		var p: Vector3 = f.origin + hout * (b.half_total + lat)
-		if b.distance_to_other_road(p, b.ring_offsets[i], 2.0 * (b.half_total + lat) + 10.0) < b.half_total + 5.0:
+		var p: Vector3 = f.origin + hout * (edge + lat)
+		if b.distance_to_other_road(p, b.ring_offsets[i], 2.0 * (edge + lat) + 10.0) < b.half_total + b.max_runoff + 5.0:
 			return ok
 		ok = lat
 	return limit
@@ -174,13 +180,14 @@ func _build_land() -> void:
 			var scale := minf(1.0, reach[i] / last)
 			var f := b.ring_frames[i]
 			var hout := _flat(f.basis.x) * side
+			var edge := b.edge_lateral(i, side)
 			var row := PackedVector3Array()
 			var lat := PackedFloat32Array()
 			for k in pts.size():
 				if k == 0:
-					row.append(f.origin + f.basis.x * side * b.half_total + f.basis.y * pts[0].y)
+					row.append(f.origin + f.basis.x * side * edge + f.basis.y * pts[0].y)
 				else:
-					row.append(f.origin + hout * (b.half_total + pts[k].x * scale) + Vector3.UP * pts[k].y)
+					row.append(f.origin + hout * (edge + pts[k].x * scale) + Vector3.UP * pts[k].y)
 				lat.append(pts[k].x * scale)
 			rows.append(row)
 			lats.append(lat)
@@ -643,7 +650,7 @@ func _rail_posts() -> void:
 			if not b.wall_allowed(i, side):
 				continue
 			var f := b.ring_frames[i]
-			var p := f.origin + f.basis.x * side * (b.half_total + 0.12)
+			var p := f.origin + f.basis.x * side * (b.edge_lateral(i, side) + 0.12)
 			_add("post", Transform3D(Basis(Vector3.UP, atan2(f.basis.x.x, f.basis.x.z)), p))
 
 
@@ -704,18 +711,60 @@ func _coast() -> void:
 	_far_ring("headland", 14, Vector2(500, 1900), Vector2(140, 420), Vector2(300, 700), d.floor_y - 5.0, Color.WHITE)
 
 
-func _house(p: Vector3, yaw: float, size: Vector3, col: Color, roof: bool) -> void:
+## Building footprint as a 2D box (x, z corners), grown by half the gap kept between blocks.
+static func _footprint(p: Vector3, basis: Basis, size: Vector3) -> PackedVector2Array:
+	var c := Vector2(p.x, p.z)
+	var ax := Vector2(basis.x.x, basis.x.z).normalized() * (size.x + FOOT_GAP) * 0.5
+	var az := Vector2(basis.z.x, basis.z.z).normalized() * (size.z + FOOT_GAP) * 0.5
+	return PackedVector2Array([c - ax - az, c + ax - az, c + ax + az, c - ax + az])
+
+
+## Reserves a footprint if it overlaps no building placed so far. Blocks that
+## overlap would show each other's walls through, flickering, so they are refused.
+func _claim(poly: PackedVector2Array) -> bool:
+	var lo := poly[0]
+	var hi := poly[0]
+	for q in poly:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var c0 := Vector2i(floori(lo.x / FOOT_CELL), floori(lo.y / FOOT_CELL))
+	var c1 := Vector2i(floori(hi.x / FOOT_CELL), floori(hi.y / FOOT_CELL))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			for other: PackedVector2Array in footprints.get(Vector2i(cx, cz), []):
+				if not Geometry2D.intersect_polygons(poly, other).is_empty():
+					return false
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			var cell := Vector2i(cx, cz)
+			if not footprints.has(cell):
+				footprints[cell] = []
+			footprints[cell].append(poly)
+	return true
+
+
+## Places a building (and roof) unless its footprint would overlap another one.
+func _house(p: Vector3, yaw: float, size: Vector3, col: Color, roof: bool) -> bool:
 	var basis := Basis(Vector3.UP, yaw)
-	_add("building", Transform3D(basis.scaled(size), p), col,
+	# A roof overhangs its walls a little.
+	var foot := Vector3(size.x * 1.04, size.y, size.z * 1.1) if roof else size
+	if not _claim(_footprint(p, basis, foot)):
+		return false
+	# Scaled along the block's own axes, so its footprint is the rotated box claimed above.
+	_add("building", Transform3D(basis.scaled_local(size), p), col,
 		Color(size.x, size.y, size.z, rng.randf() * 100.0), "building")
 	if roof:
-		_add("roof", Transform3D(basis.scaled(Vector3(size.x, size.y * 0.3 + 1.0, size.z)), p + Vector3.UP * size.y), Color.WHITE)
+		_add("roof", Transform3D(basis.scaled_local(Vector3(size.x, size.y * 0.3 + 1.0, size.z)), p + Vector3.UP * size.y), Color.WHITE)
+	return true
 
 
 func _town() -> void:
 	var palette := [Color(0.78, 0.62, 0.42), Color(0.72, 0.66, 0.56), Color(0.66, 0.5, 0.42),
 		Color(0.6, 0.6, 0.62), Color(0.8, 0.72, 0.58), Color(0.55, 0.45, 0.38)]
 	var n := b.ring_frames.size()
+	# Setbacks step through a fixed pattern, so neighbouring facades never share a plane.
+	var setbacks := [0.0, 0.45, 0.2, 0.65]
+	var placed := 0
 	for side: int in [-1, 1]:
 		for row in 2:
 			var off := rng.randf_range(0.0, 10.0)
@@ -726,14 +775,19 @@ func _town() -> void:
 				var i := int(off / b.length * n) % n
 				var f := b.frame_at(off + w * 0.5)
 				var hout := _flat(f.basis.x) * side
-				# A little random setback keeps neighbouring facades from sharing a plane.
-				var lat := b.half_total + 4.6 + rng.randf_range(0.0, 0.8) + depth * 0.5 + row * (depth + 4.0)
+				var edge := b.edge_lateral(i, side)
+				var lat: float = edge + 4.6 + setbacks[placed % setbacks.size()] + depth * 0.5 + row * (depth + 4.0)
 				var p := f.origin + hout * lat + Vector3.UP * 0.16
-				var ok := b.ring_skipped[i] == 0 and lat + depth * 0.5 < _land_reach(i, side) + b.half_total
-				ok = ok and b.distance_to_other_road(p, off, 2.0 * lat + 30.0, 32.0) > b.half_total + maxf(w, depth) * 0.75 + 4.0
+				var ok := b.ring_skipped[i] == 0 and lat + depth * 0.5 < _land_reach(i, side) + edge
+				ok = ok and b.distance_to_other_road(p, off, 2.0 * lat + 30.0, 32.0) > b.half_total + b.max_runoff + maxf(w, depth) * 0.75 + 4.0
 				if ok and (row == 0 or rng.randf() < 0.7):
 					var basis := Basis(_flat(-f.basis.z) * side, Vector3.UP, hout)
-					_add("building", Transform3D(basis.scaled(Vector3(w, h, depth)), p),
+					if not _claim(_footprint(p, basis, Vector3(w, h, depth))):
+						# Blocks crowd together on the inside of bends: shift along and try again.
+						off += 2.0
+						continue
+					placed += 1
+					_add("building", Transform3D(basis.scaled_local(Vector3(w, h, depth)), p),
 						palette[rng.randi_range(0, palette.size() - 1)], Color(w, h, depth, rng.randf() * 100.0), "building")
 				off += w + rng.randf_range(0.2, 1.8)
 	# Street lamps; the road shader lights the asphalt under each one.
@@ -745,7 +799,7 @@ func _town() -> void:
 		if b.ring_skipped[i] == 1:
 			continue
 		var x := -_flat(f.basis.x) * side
-		var p := f.origin + f.basis.x * side * (b.half_total + 0.8) + Vector3.UP * 0.16
+		var p := f.origin + f.basis.x * side * (b.edge_lateral(i, side) + 0.8) + Vector3.UP * 0.16
 		_add("lamp", Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p), Color.WHITE, Color(), "own")
 	# Old town blocks and a few bell towers inside the loop.
 	for k in 260:
@@ -753,7 +807,7 @@ func _town() -> void:
 		if p.x == INF:
 			continue
 		var size := Vector3(rng.randf_range(10, 18), rng.randf_range(9, 18), rng.randf_range(10, 16))
-		if not _clear_of_road(p, b.half_total + size.length() * 0.5 + 3.0):
+		if not _clear_of_road(p, b.half_total + b.max_runoff + size.length() * 0.5 + 3.0):
 			continue
 		_house(p + Vector3.DOWN * 0.1, rng.randf() * TAU, size, palette[k % palette.size()], false)
 	for k in 3:

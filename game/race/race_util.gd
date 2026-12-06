@@ -10,19 +10,27 @@ const GROUND_GROUPS := ["Road", "Kerb", "Grass", "Dirt"]
 
 
 ## Transform on the curve at an offset: the car's nose (-Z, Godot's forward)
-## along the race direction, lifted a little above the road.
+## along the race direction, pitched and banked with the road surface, lifted
+## a little above it.
 static func car_transform_at(curve: Curve3D, length: float, offset: float, lift: float = 0.6, lateral: float = 0.0) -> Transform3D:
 	var o := fposmod(offset, length)
 	var p := curve.sample_baked(o, true)
-	var ahead := curve.sample_baked(fposmod(o + 2.0, length), true)
-	var fwd := ahead - p
-	fwd.y = 0.0
+	var fwd := curve.sample_baked(fposmod(o + 0.75, length), true) - curve.sample_baked(fposmod(o - 0.75, length), true)
 	if fwd.length() < 0.001:
 		fwd = Vector3.FORWARD
 	fwd = fwd.normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
-	var basis := Basis(right, Vector3.UP, -fwd)  # columns: x=right, y=up, z=back
-	return Transform3D(basis, p + Vector3.UP * lift + right * lateral)
+	var up := right.cross(fwd)
+	# The curve's own banking: the angle its tilted frame turns about the
+	# direction of travel, measured so it holds whatever the curve's axis convention.
+	var plain := curve.sample_baked_with_rotation(o, true, false).basis.y
+	var tilted := curve.sample_baked_with_rotation(o, true, true).basis.y
+	var tilt := plain.signed_angle_to(tilted, fwd)
+	if absf(tilt) > 0.0001:
+		right = right.rotated(fwd, tilt)
+		up = up.rotated(fwd, tilt)
+	var basis := Basis(right, up, -fwd)  # columns: x=right, y=up, z=back
+	return Transform3D(basis, p + up * lift + right * lateral)
 
 
 ## Puts cars on the car layer so ghosting after a reset can exclude them.

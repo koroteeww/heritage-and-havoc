@@ -20,6 +20,14 @@ const GRID_GAP := 8.0
 const GRID_LATERAL := 2.6
 const SLOT_LIFT := 0.05
 const SHOULDER_DROP := 0.08
+## Raised kerb: top height above the road, and the width of the ramp on each side of it.
+const KERB_HEIGHT := 0.05
+const KERB_RAMP := 0.25
+## Kerb toes sit this far above the asphalt so the two surfaces never fight.
+const KERB_LIFT := 0.004
+## Wall collider: thickness, and how far it reaches below the road and above the wall top.
+const WALL_THICK := 0.6
+const WALL_SINK := 0.3
 
 const ROAD_SHADER := preload("res://tracks/road.gdshader")
 
@@ -35,8 +43,14 @@ var half_road := 5.5
 var half_kerb := 6.4
 var half_total := 7.9
 
+## Widest run-off anywhere on the lap, metres.
+var max_runoff := 0.0
+
 var ring_frames: Array[Transform3D] = []
 var ring_offsets := PackedFloat32Array()
+## Per side (0 left, 1 right): run-off width and raised-kerb height per ring.
+var ring_runoff := [PackedFloat32Array(), PackedFloat32Array()]
+var ring_kerb := [PackedFloat32Array(), PackedFloat32Array()]
 ## Rings left out of the swept road (the arena crossing plate replaces them).
 var ring_skipped := PackedByteArray()
 var crossing_centres := PackedVector3Array()
@@ -44,7 +58,9 @@ var materials := {}
 
 var _samples := PackedVector3Array()
 var _sample_step := SAMPLE_STEP
-var _tilt_offsets := PackedFloat32Array()
+## Control points sorted by their offset along the centreline.
+var _pt_offsets := PackedFloat32Array()
+var _pt_index := PackedInt32Array()
 var _tilt_values := PackedFloat32Array()
 var _crossing_offsets := PackedFloat32Array()
 var _checkpoints: Array[Area3D] = []
@@ -138,6 +154,8 @@ func build() -> void:
 		_find_crossings()
 	_make_materials()
 	_build_road()
+	_build_runoff()
+	_build_kerbs()
 	_build_walls()
 	if not is_arena:
 		_build_checkpoints()
@@ -158,17 +176,18 @@ func _make_curve() -> void:
 	curve.closed = true
 	length = curve.get_baked_length()
 	var pairs := []
-	var any_tilt := false
+	_tilt_values.resize(def.points.size())
 	for i in def.points.size():
 		var tilt := deg_to_rad(def.tilt_degrees[i]) if i < def.tilt_degrees.size() else 0.0
 		curve.set_point_tilt(i, tilt)
-		any_tilt = any_tilt or not is_zero_approx(tilt)
-		pairs.append([wrapf(curve.get_closest_offset(def.points[i]), 0.0, length), tilt])
-	if any_tilt:
-		pairs.sort_custom(func(a, b): return a[0] < b[0])
-		for p in pairs:
-			_tilt_offsets.append(p[0])
-			_tilt_values.append(p[1])
+		_tilt_values[i] = tilt
+		pairs.append([wrapf(curve.get_closest_offset(def.points[i]), 0.0, length), i])
+	pairs.sort_custom(func(a, b): return a[0] < b[0])
+	for p in pairs:
+		_pt_offsets.append(p[0])
+		_pt_index.append(p[1])
+	for w in def.runoff_left + def.runoff_right:
+		max_runoff = maxf(max_runoff, w)
 	var n := maxi(8, int(round(length / SAMPLE_STEP)))
 	_sample_step = length / n
 	_samples.resize(n)
@@ -177,22 +196,65 @@ func _make_curve() -> void:
 
 
 func _tilt_at(offset: float) -> float:
-	var n := _tilt_offsets.size()
-	if n == 0:
+	return _point_lerp(_tilt_values, offset)
+
+
+## Value at an offset, eased between the per-point values of the control points
+## either side of it. Missing values count as zero.
+func _point_lerp(values: PackedFloat32Array, offset: float) -> float:
+	var n := _pt_offsets.size()
+	if n == 0 or values.is_empty():
 		return 0.0
 	var o := wrapf(offset, 0.0, length)
 	var j := n - 1
 	for k in n:
-		if _tilt_offsets[k] > o:
+		if _pt_offsets[k] > o:
 			j = k - 1
 			break
-	var a_off := _tilt_offsets[j] if j >= 0 else _tilt_offsets[n - 1] - length
-	var a_val := _tilt_values[j] if j >= 0 else _tilt_values[n - 1]
+	var a_off := _pt_offsets[j] if j >= 0 else _pt_offsets[n - 1] - length
+	var a_val := _value(values, _pt_index[j if j >= 0 else n - 1])
 	var nj := j + 1
-	var b_off := _tilt_offsets[nj] if nj < n else _tilt_offsets[0] + length
-	var b_val := _tilt_values[nj] if nj < n else _tilt_values[0]
+	var b_off := _pt_offsets[nj] if nj < n else _pt_offsets[0] + length
+	var b_val := _value(values, _pt_index[nj if nj < n else 0])
 	var t := clampf((o - a_off) / maxf(b_off - a_off, 0.01), 0.0, 1.0)
 	return lerpf(a_val, b_val, smoothstep(0.0, 1.0, t))
+
+
+static func _value(values: PackedFloat32Array, i: int) -> float:
+	return values[i] if i < values.size() else 0.0
+
+
+## Control point nearest to an offset along the centreline.
+func _nearest_point(offset: float) -> int:
+	var best := 0
+	var best_d := INF
+	for k in _pt_offsets.size():
+		var dd := absf(wrapf(_pt_offsets[k] - offset, -length * 0.5, length * 0.5))
+		if dd < best_d:
+			best_d = dd
+			best = _pt_index[k]
+	return best
+
+
+## Run-off width beside ring i on a side (-1 left, 1 right), metres.
+func runoff_width(i: int, side: int) -> float:
+	return ring_runoff[0 if side < 0 else 1][i]
+
+
+## Lateral distance from the centreline to the wall foot beside ring i: road,
+## kerb, shoulder and run-off.
+func edge_lateral(i: int, side: int) -> float:
+	return half_total + runoff_width(i, side)
+
+
+## Same as edge_lateral, at any offset along the centreline.
+func edge_lateral_at(offset: float, side: int) -> float:
+	return half_total + _point_lerp(def.runoff_left if side < 0 else def.runoff_right, offset)
+
+
+## Height of the raised kerb top at ring i on a side; zero where there is no kerb.
+func kerb_height(i: int, side: int) -> float:
+	return ring_kerb[0 if side < 0 else 1][i]
 
 
 ## Local frame on the road surface: origin on the centreline, -Z forward, +X right,
@@ -225,6 +287,22 @@ func _make_rings() -> void:
 		if not _hash.has(c):
 			_hash[c] = PackedInt32Array()
 		_hash[c].append(i)
+	# Run-off eases between points; a kerb follows the flag of the nearest point
+	# and ramps up from zero over one ring where a kerb run starts or ends.
+	for si in 2:
+		var widths: PackedFloat32Array = def.runoff_left if si == 0 else def.runoff_right
+		var bit := TrackDef.KERB_LEFT if si == 0 else TrackDef.KERB_RIGHT
+		var on := PackedByteArray()
+		on.resize(n)
+		ring_runoff[si].resize(n)
+		ring_kerb[si].resize(n)
+		for i in n:
+			ring_runoff[si][i] = _point_lerp(widths, ring_offsets[i])
+			var p := _nearest_point(ring_offsets[i])
+			on[i] = 1 if p < def.kerb_flags.size() and def.kerb_flags[p] & bit else 0
+		for i in n:
+			var full := on[i] == 1 and on[(i + 1) % n] == 1 and on[(i - 1 + n) % n] == 1
+			ring_kerb[si][i] = KERB_HEIGHT if full else 0.0
 
 
 ## Horizontal distance from p to the nearest centreline ring that lies more than
@@ -480,6 +558,123 @@ func _lamp_light_per_ring() -> PackedFloat32Array:
 	return out
 
 
+# --- Run-off and kerbs ----------------------------------------------------
+
+## Grass or dirt strips from the shoulder edge out to the walls, level with the
+## road edge, with their own collider so wheels feel the softer surface.
+func _build_runoff() -> void:
+	if max_runoff <= 0.0:
+		return
+	var root := Node3D.new()
+	root.name = "Runoff"
+	add_child(root)
+	var body := StaticBody3D.new()
+	body.name = "RunoffBody"
+	body.add_to_group(def.runoff_group)
+	add_child(body)
+	var col := def.land_color if def.runoff_group == "Grass" else def.shoulder_color
+	var n := ring_frames.size()
+	for side: int in [-1, 1]:
+		# One collider per side for the whole lap, so wheels meet no seam between shapes.
+		var faces := PackedVector3Array()
+		var start := 0
+		while start < n:
+			var end := mini(start + RINGS_PER_CHUNK, n)
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var verts := 0
+			var prev := -1
+			for i in range(start, end + 1):
+				var ri := i % n
+				if ring_skipped[ri] == 1 or runoff_width(ri, side) <= 0.0:
+					prev = -1
+					continue
+				var f := ring_frames[ri]
+				var shade := 0.92 + 0.08 * sin(ring_offsets[ri] * 0.21 + side)
+				# Vertices by ascending lateral x, as in the road section.
+				var xs := [-edge_lateral(ri, side), -half_total] if side < 0 else [half_total, edge_lateral(ri, side)]
+				var base := verts
+				for x: float in xs:
+					st.set_color(col * shade)
+					st.set_normal(f.basis.y)
+					st.add_vertex(f.origin + f.basis.x * x - f.basis.y * SHOULDER_DROP)
+					verts += 1
+				if prev >= 0:
+					_quad(st, prev, prev + 1, base, base + 1)
+				prev = base
+			if verts > 0:
+				var mesh := st.commit()
+				if mesh.get_surface_count() > 0:
+					var mi := MeshInstance3D.new()
+					mi.mesh = mesh
+					mi.material_override = materials["land"]
+					root.add_child(mi)
+					faces.append_array(mesh.get_faces())
+			start = end
+		if not faces.is_empty():
+			var shape := ConcavePolygonShape3D.new()
+			shape.set_faces(faces)
+			var cs := CollisionShape3D.new()
+			cs.shape = shape
+			body.add_child(cs)
+
+
+## Raised kerbs on the flagged stretches: a low ramped strip over the painted
+## kerb, striped red and white, with its own collider in group Kerb.
+func _build_kerbs() -> void:
+	var n := ring_frames.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris := 0
+	var xs := PackedFloat32Array([half_road, half_road + KERB_RAMP, half_kerb - KERB_RAMP, half_kerb])
+	var rises := PackedFloat32Array([0.0, 1.0, 1.0, 0.0])
+	for side: int in [-1, 1]:
+		for i in n:
+			var j := (i + 1) % n
+			var ha := kerb_height(i, side)
+			var hb := kerb_height(j, side)
+			if (ha <= 0.0 and hb <= 0.0) or ring_skipped[i] == 1 or ring_skipped[j] == 1:
+				continue
+			var a := ring_frames[i]
+			var b := ring_frames[j]
+			var col := Color(0.8, 0.1, 0.08) if (i / 2) % 2 == 0 else Color(0.92, 0.92, 0.9)
+			for k in xs.size() - 1:
+				var a0 := a.origin + a.basis.x * side * xs[k] + a.basis.y * (KERB_LIFT + ha * rises[k])
+				var a1 := a.origin + a.basis.x * side * xs[k + 1] + a.basis.y * (KERB_LIFT + ha * rises[k + 1])
+				var b0 := b.origin + b.basis.x * side * xs[k] + b.basis.y * (KERB_LIFT + hb * rises[k])
+				var b1 := b.origin + b.basis.x * side * xs[k + 1] + b.basis.y * (KERB_LIFT + hb * rises[k + 1])
+				_up_tri(st, a0, b0, b1, a.basis.y, col)
+				_up_tri(st, a0, b1, a1, a.basis.y, col)
+				tris += 2
+	if tris == 0:
+		return
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "Kerbs"
+	mi.mesh = mesh
+	mi.material_override = materials["plain"]
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.name = "KerbBody"
+	body.add_to_group("Kerb")
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_trimesh_shape()
+	body.add_child(cs)
+	add_child(body)
+
+
+## One triangle wound to face along up (Godot's front faces wind clockwise).
+static func _up_tri(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, up: Vector3, col: Color) -> void:
+	if (p1 - p0).cross(p2 - p0).dot(up) > 0.0:
+		var t := p1
+		p1 = p2
+		p2 = t
+	for p in [p0, p1, p2]:
+		st.set_color(col)
+		st.add_vertex(p)
+
+
 # --- Walls ----------------------------------------------------------------
 
 ## Profile of each wall style: (outward, up) points from the road side.
@@ -524,7 +719,7 @@ func wall_allowed(i: int, side: int) -> bool:
 	if ring_skipped[i] == 1:
 		return false
 	var f := ring_frames[i]
-	var p := f.origin + f.basis.x * side * half_total
+	var p := f.origin + f.basis.x * side * edge_lateral(i, side)
 	return distance_to_other_road(p, ring_offsets[i], 4.0 * half_total) > half_total + 1.5
 
 
@@ -547,33 +742,41 @@ func _build_walls() -> void:
 		body.physics_material_override = friction
 		add_child(body)
 		_build_wall_mesh(body, style, side, allowed)
-		var h := wall_height(style)
-		var thick := 0.6
-		var i := 0
-		# One box per two rings; where a wall run ends after one ring, a one-ring box.
-		while i < n:
-			if allowed[i] == 0 or allowed[(i + 1) % n] == 0:
-				i += 1
-				continue
-			var step := 2 if allowed[(i + 2) % n] == 1 and i + 2 <= n else 1
-			var j := (i + step) % n
-			var a := ring_frames[i]
-			var b := ring_frames[j]
-			var pa := a.origin + a.basis.x * side * half_total
-			var pb := b.origin + b.basis.x * side * half_total
-			var along := pb - pa
-			var z := along.normalized()
-			var up := ((a.basis.y + b.basis.y) * 0.5).normalized()
-			var x := up.cross(z).normalized()
-			var out_dir := (a.basis.x + b.basis.x).normalized() * side
-			var box := BoxShape3D.new()
-			box.size = Vector3(thick, h + 0.6, along.length() + 0.4)
-			var cs := CollisionShape3D.new()
-			cs.shape = box
-			cs.transform = Transform3D(Basis(x, up, z),
-				(pa + pb) * 0.5 + out_dir * thick * 0.5 + up * (h * 0.5 - 0.3))
-			body.add_child(cs)
-			i += step
+		var cs := CollisionShape3D.new()
+		cs.shape = _wall_shape(wall_height(style), side, allowed)
+		body.add_child(cs)
+
+
+## The wall collider for one side as a single seamless mesh: road face, top and
+## back swept along the run-off edge. Neighbouring rings share their vertices, so
+## a car sliding along it meets no joint or box corner to snag on.
+func _wall_shape(h: float, side: int, allowed: PackedByteArray) -> ConcavePolygonShape3D:
+	var n := ring_frames.size()
+	var prof := [Vector2(0.0, -WALL_SINK), Vector2(0.0, h + WALL_SINK),
+		Vector2(WALL_THICK, h + WALL_SINK), Vector2(WALL_THICK, -WALL_SINK)]
+	var rings := []
+	rings.resize(n)
+	for i in n:
+		var f := ring_frames[i]
+		var out_dir := f.basis.x * side
+		var base_p := f.origin + out_dir * edge_lateral(i, side)
+		var pts := PackedVector3Array()
+		for pp: Vector2 in prof:
+			pts.append(base_p + out_dir * pp.x + f.basis.y * pp.y)
+		rings[i] = pts
+	var faces := PackedVector3Array()
+	for i in n:
+		var j := (i + 1) % n
+		if allowed[i] == 0 or allowed[j] == 0:
+			continue
+		var a: PackedVector3Array = rings[i]
+		var b: PackedVector3Array = rings[j]
+		for k in prof.size() - 1:
+			faces.append_array(PackedVector3Array([a[k], b[k], b[k + 1], a[k], b[k + 1], a[k + 1]]))
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	return shape
 
 
 func _build_wall_mesh(parent: Node3D, style: int, side: int, allowed: PackedByteArray) -> void:
@@ -601,7 +804,7 @@ func _build_wall_mesh(parent: Node3D, style: int, side: int, allowed: PackedByte
 				continue
 			var f := ring_frames[ri]
 			var out_dir := f.basis.x * side
-			var base_p := f.origin + out_dir * half_total
+			var base_p := f.origin + out_dir * edge_lateral(ri, side)
 			var base := verts
 			var shade := 0.9 + 0.1 * sin(ring_offsets[ri] * 0.37)
 			var ring_col := col
@@ -659,7 +862,8 @@ func _build_checkpoints() -> void:
 		area.set_meta("offset", o)
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(half_total * 2.0 + 4.0, 8.0, 4.0)
+		# Wall to wall, so a car out on the run-off still passes through.
+		box.size = Vector3((half_total + max_runoff) * 2.0 + 4.0, 8.0, 4.0)
 		cs.shape = box
 		cs.position = Vector3(0, 3.5, 0)
 		area.add_child(cs)
@@ -723,12 +927,14 @@ func _build_gantry() -> void:
 	root.transform = f
 	add_child(root)
 	var post_col := Color(0.25, 0.26, 0.3)
+	# Posts stand behind the walls, clear of the run-off.
+	var reach := maxf(edge_lateral_at(start_offset, -1), edge_lateral_at(start_offset, 1)) + WALL_THICK
 	for side: int in [-1, 1]:
-		_box(root, Vector3(side * (half_total + 0.5), 3.5, 0), Vector3(0.4, 7.0, 0.4), post_col)
-	_box(root, Vector3(0, 6.6, 0), Vector3(half_total * 2.0 + 1.4, 1.2, 0.3), Color(0.12, 0.12, 0.16))
+		_box(root, Vector3(side * (reach + 0.5), 3.5, 0), Vector3(0.4, 7.0, 0.4), post_col)
+	_box(root, Vector3(0, 6.6, 0), Vector3(reach * 2.0 + 1.4, 1.2, 0.3), Color(0.12, 0.12, 0.16))
 	var banner := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(half_total * 2.0, 0.9)
+	quad.size = Vector2(reach * 2.0, 0.9)
 	banner.mesh = quad
 	banner.position = Vector3(0, 6.6, 0.17)
 	var m := StandardMaterial3D.new()
