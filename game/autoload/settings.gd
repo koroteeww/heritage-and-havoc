@@ -11,19 +11,19 @@ const DEFAULT_PRESET := 4
 const PRESETS := {
 	1: {"name": "Very low", "renderer": "gl_compatibility", "scale_3d": 0.67, "msaa": Viewport.MSAA_DISABLED,
 		"fxaa": false, "shadows": false, "shadow_splits": 0, "shadow_distance": 0.0, "glow": false,
-		"ssao": false, "car_lod_bias": 0.5},
+		"ssao": false, "car_lod_bias": 0.5, "reflection_probe": false},
 	2: {"name": "Low", "renderer": "mobile", "scale_3d": 0.67, "msaa": Viewport.MSAA_DISABLED,
-		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 50.0, "glow": false,
-		"ssao": false, "car_lod_bias": 0.5},
+		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 45.0, "glow": false,
+		"ssao": false, "car_lod_bias": 0.5, "reflection_probe": false},
 	3: {"name": "Medium", "renderer": "mobile", "scale_3d": 0.83, "msaa": Viewport.MSAA_DISABLED,
-		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 100.0, "glow": true,
-		"ssao": false, "car_lod_bias": 1.0},
+		"fxaa": true, "shadows": true, "shadow_splits": 2, "shadow_distance": 80.0, "glow": true,
+		"ssao": false, "car_lod_bias": 1.0, "reflection_probe": false},
 	4: {"name": "High", "renderer": "mobile", "scale_3d": 1.0, "msaa": Viewport.MSAA_2X,
-		"fxaa": false, "shadows": true, "shadow_splits": 4, "shadow_distance": 150.0, "glow": true,
-		"ssao": false, "car_lod_bias": 1.0},
+		"fxaa": false, "shadows": true, "shadow_splits": 4, "shadow_distance": 130.0, "glow": true,
+		"ssao": false, "car_lod_bias": 1.0, "reflection_probe": true},
 	5: {"name": "Ultra", "renderer": "forward_plus", "scale_3d": 1.0, "msaa": Viewport.MSAA_4X,
 		"fxaa": false, "shadows": true, "shadow_splits": 4, "shadow_distance": 200.0, "glow": true,
-		"ssao": true, "car_lod_bias": 1.5},
+		"ssao": true, "car_lod_bias": 1.5, "reflection_probe": true},
 }
 
 var preset := DEFAULT_PRESET
@@ -112,6 +112,11 @@ func apply_to_viewport(vp: Viewport) -> void:
 	vp.msaa_3d = v["msaa"]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if v["fxaa"] else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.mesh_lod_threshold = 1.0 / float(v["car_lod_bias"])
+
+
+## True when the preset wants a venue's update-once reflection probe.
+func wants_reflection_probe() -> bool:
+	return current()["reflection_probe"]
 
 
 ## Applies shadow and post settings to a scene's sun and environment.

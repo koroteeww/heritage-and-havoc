@@ -29,9 +29,17 @@ const KERB_LIFT := 0.004
 const WALL_THICK := 0.6
 const WALL_SINK := 0.3
 
+## Racing line: how far ahead the AI aims through a bend, and the window the
+## line is smoothed over, metres.
+const RACING_LOOK := 24.0
+const RACING_SMOOTH := 16.0
+
 const ROAD_SHADER := preload("res://tracks/road.gdshader")
 
 @export var def: TrackDef
+## Multiplier on roadside dressing: trees, rocks, posts, signs and fences.
+## Lower it to win back frame time on slow GPUs.
+@export_range(0.0, 2.0, 0.05) var scenery_density := 1.0
 
 var curve: Curve3D
 var length := 0.0
@@ -390,6 +398,7 @@ func _make_materials() -> void:
 	road.set_shader_parameter("centre_line", not is_arena)
 	road.set_shader_parameter("dash_period", length / maxf(1.0, round(length / 9.0)))
 	road.set_shader_parameter("lamp_color", Color(1.0, 0.72, 0.4))
+	road.set_shader_parameter("surface_variant", def.road_variant)
 	materials["road"] = road
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.05
@@ -446,6 +455,7 @@ func _build_road() -> void:
 	var xs: Array = sec[0]
 	var ys: Array = sec[1]
 	var light := _lamp_light_per_ring()
+	var line := racing_line_per_ring()
 	var n := ring_frames.size()
 	var start := 0
 	while start < n:
@@ -466,7 +476,7 @@ func _build_road() -> void:
 			for k in xs.size():
 				st.set_normal(f.basis.y)
 				st.set_uv(Vector2(xs[k], along))
-				st.set_uv2(Vector2(light[ri], 0.0))
+				st.set_uv2(Vector2(light[ri], line[ri]))
 				st.add_vertex(f.origin + f.basis.x * xs[k] + f.basis.y * ys[k])
 				verts += 1
 			if prev_base >= 0:
@@ -540,6 +550,34 @@ func _build_crossing_plate(road_root: Node3D, body: StaticBody3D) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = mesh.create_trimesh_shape()
 	body.add_child(cs)
+
+
+## Lateral offset of the racing line from the centreline per ring, metres (+ right).
+## The AI steers at a point on the centreline some way ahead, so through a bend
+## it runs on the inside by roughly the sagitta of its look-ahead chord; the
+## road shader darkens the asphalt along that line.
+func racing_line_per_ring() -> PackedFloat32Array:
+	var n := ring_frames.size()
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	var reach := 5
+	for i in n:
+		var fp := -ring_frames[(i - reach + n) % n].basis.z
+		var fn := -ring_frames[(i + reach) % n].basis.z
+		var ang := Vector2(fp.x, fp.z).angle_to(Vector2(fn.x, fn.z))
+		# Curvature over the 2 * reach rings between the two tangents; positive turns right.
+		var curv := ang / (2.0 * reach * RING_STEP)
+		raw[i] = RACING_LOOK * RACING_LOOK * 0.5 * curv
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var limit := maxf(0.0, half_road - 1.6)
+	var win := int(RACING_SMOOTH / RING_STEP)
+	for i in n:
+		var sum := 0.0
+		for k in range(-win, win + 1):
+			sum += raw[(i + k + n) % n]
+		out[i] = clampf(sum / (2 * win + 1), -limit, limit)
+	return out
 
 
 ## Night venues light the road under each street lamp; the scenery places lamps
@@ -988,17 +1026,30 @@ func _build_environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
+	# Depth fog: clear near the road, thickening into the horizon colour far out.
 	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = def.fog_color
 	env.fog_density = def.fog_density
+	env.fog_depth_begin = def.fog_begin
+	env.fog_depth_end = def.fog_end
+	env.fog_depth_curve = 1.0
 	env.fog_sun_scatter = 0.25 if not def.is_night else 0.0
-	env.fog_sky_affect = 0.35
+	env.fog_sky_affect = 0.25
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 0.9
+	# One colour grade per venue: lifted, tinted shadows and warm or cool highlights.
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.0
+	var grade := Gradient.new()
+	grade.set_color(0, def.grade_lift)
+	grade.set_color(1, def.grade_gain)
+	var lut := GradientTexture1D.new()
+	lut.gradient = grade
+	lut.width = 256
+	env.adjustment_color_correction = lut
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env
@@ -1013,3 +1064,26 @@ func _build_environment() -> void:
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null:
 		settings.apply_to_world(sun, env)
+		if settings.wants_reflection_probe():
+			_build_reflection_probe()
+
+
+## One probe over the whole venue, rendered once: paint and glass pick up the
+## sky and the low sun without a per-frame cost. The venue's own ambient colour
+## stays in charge of the lighting inside the box.
+func _build_reflection_probe() -> void:
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for f in ring_frames:
+		lo = lo.min(f.origin)
+		hi = hi.max(f.origin)
+	var probe := ReflectionProbe.new()
+	probe.name = "ReflectionProbe"
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	probe.size = Vector3(hi.x - lo.x + 200.0, hi.y - lo.y + 160.0, hi.z - lo.z + 200.0)
+	probe.max_distance = 3000.0
+	probe.position = (lo + hi) * 0.5
+	# Capture from high above the highest road, clear of cliffs and rooftops.
+	probe.origin_offset = Vector3(0.0, (hi.y - lo.y) * 0.5 + 60.0, 0.0)
+	add_child(probe)

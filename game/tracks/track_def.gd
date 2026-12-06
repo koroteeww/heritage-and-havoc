@@ -56,14 +56,26 @@ const KERB_RIGHT := 2
 @export var sun_azimuth := 0.0
 @export var sun_color := Color(1.0, 0.8, 0.7)
 @export var sun_energy := 1.0
+## Depth fog, tinted close to the horizon colour: it starts fog_begin metres from
+## the camera and reaches fog_density opacity (0..1) at fog_end.
 @export var fog_color := Color(0.6, 0.6, 0.7)
-@export var fog_density := 0.001
+@export var fog_density := 0.85
+@export var fog_begin := 200.0
+@export var fog_end := 900.0
 @export var ambient_color := Color(0.4, 0.4, 0.5)
 @export var ambient_energy := 0.6
 @export var is_night := false
+## Colour grade per channel: black maps to grade_lift, white to grade_gain.
+@export var grade_lift := Color(0.0, 0.0, 0.0)
+@export var grade_gain := Color(1.0, 1.0, 1.0)
+## Distant skyline band around the venue (mountain range or hills); height 0 leaves it out.
+@export var skyline_color := Color(0.3, 0.3, 0.4)
+@export var skyline_height := 0.0
 
 @export_group("Surfaces")
 @export var asphalt_color := Color(0.28, 0.28, 0.3)
 @export var shoulder_color := Color(0.35, 0.33, 0.28)
 @export var land_color := Color(0.3, 0.35, 0.2)
 @export var rock_color := Color(0.42, 0.38, 0.36)
+## Road shader surface character: 0 mountain, 1 coast, 2 town, 3 arena.
+@export var road_variant := 0
