@@ -13,6 +13,9 @@ const CARS := {
 	"c19_coupe": "res://cars/c19_coupe/car_data.tres",
 	"c73_targa": "res://cars/c73_targa/car_data.tres",
 	"c55_spyder": "res://cars/c55_spyder/car_data.tres",
+	"c98_coupe": "res://cars/c98_coupe/car_data.tres",
+	"c08_coupe": "res://cars/c08_coupe/car_data.tres",
+	"c16_crossover": "res://cars/c16_crossover/car_data.tres",
 }
 
 

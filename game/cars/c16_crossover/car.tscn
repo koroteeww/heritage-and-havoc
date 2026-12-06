@@ -1,0 +1,51 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_base.gd" id="1_base"]
+[ext_resource type="Resource" path="res://cars/c16_crossover/car_data.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://cars/c16_crossover/car.glb" id="3_model"]
+
+[sub_resource type="Curve" id="Curve_torque"]
+_data = [Vector2(0, 0.7), 0.0, 1.0, 0, 0, Vector2(0.25, 1), 0.3, 0.0, 0, 0, Vector2(0.65, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.82), -0.6, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(1.86, 0.62, 4.56)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_cabin"]
+radius = 0.36
+height = 2.6
+
+[node name="C16Crossover" type="RigidBody3D" node_paths=PackedStringArray("model")]
+script = ExtResource("1_base")
+data = ExtResource("2_data")
+model = NodePath("model")
+max_torque = 470.0
+max_rpm = 6700.0
+idle_rpm = 750.0
+torque_curve = SubResource("Curve_torque")
+motor_drag = 0.003
+gear_ratios = Array[float]([3.91, 2.29, 1.58, 1.18, 0.94, 0.79])
+final_drive = 3.9
+front_torque_split = 0.3
+front_weight_distribution = 0.53
+center_of_gravity_height_offset = 0.0
+front_spring_length = 0.18
+rear_spring_length = 0.18
+front_tire_radius = 0.37
+front_tire_width = 265.0
+front_wheel_mass = 19.0
+rear_tire_radius = 0.37
+rear_tire_width = 295.0
+rear_wheel_mass = 20.0
+coefficient_of_drag = 0.45
+frontal_area = 2.8
+
+[node name="model" parent="." instance=ExtResource("3_model")]
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="Cabin" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 1.25, 0.6)
+shape = SubResource("CapsuleShape3D_cabin")

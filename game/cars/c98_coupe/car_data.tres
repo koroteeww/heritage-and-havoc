@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "c98_coupe"
+display_name = "Halden 98 Coupe"
+era_year = 1998
+scene_path = "res://cars/c98_coupe/car.tscn"
+mass = 1320.0
+top_speed_kmh = 280.0
+paint_colors = PackedColorArray(0.7, 0.07, 0.05, 1, 0.72, 0.74, 0.76, 1, 0.1, 0.18, 0.36, 1, 0.95, 0.78, 0.05, 1)
+description = "First water-cooled rear-engine coupe. Longer, lower and smoother; quick but still wants a tidy exit."
+power_hp = 300
+tuning = {
+"braking_grip_multiplier": 1.8,
+"front_arb_ratio": 0.4,
+"inertia_multiplier": 1.25,
+"rear_arb_ratio": 0.32,
+"stability_yaw_strength": 7.0
+}
+steer_lock_at_speed = 0.06

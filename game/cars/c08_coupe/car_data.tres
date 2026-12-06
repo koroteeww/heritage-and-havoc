@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "c08_coupe"
+display_name = "Halden 08 Coupe"
+era_year = 2008
+scene_path = "res://cars/c08_coupe/car.tscn"
+mass = 1420.0
+top_speed_kmh = 290.0
+paint_colors = PackedColorArray(0.4, 0.42, 0.45, 1, 0.93, 0.93, 0.92, 1, 0.05, 0.05, 0.06, 1, 0.62, 0.1, 0.08, 1)
+description = "Wider tyres and muscular hips. Grippy and stable, fast through quick bends."
+power_hp = 345
+grip = 1.03
+tuning = {
+"braking_grip_multiplier": 1.9,
+"front_arb_ratio": 0.4,
+"inertia_multiplier": 1.3,
+"rear_arb_ratio": 0.34,
+"stability_yaw_strength": 7.5
+}
+steer_lock_at_speed = 0.058
