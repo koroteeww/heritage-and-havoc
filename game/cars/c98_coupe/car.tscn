@@ -35,7 +35,7 @@ front_wheel_mass = 13.0
 rear_tire_radius = 0.32
 rear_tire_width = 255.0
 rear_wheel_mass = 14.0
-coefficient_of_drag = 0.3
+coefficient_of_drag = 0.33
 frontal_area = 1.95
 
 [node name="model" parent="." instance=ExtResource("3_model")]
