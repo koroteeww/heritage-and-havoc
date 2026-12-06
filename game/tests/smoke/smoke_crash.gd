@@ -5,6 +5,7 @@ extends Node3D
 ## MAX_PART_SPEED relative to the car it came from (no physics explosion).
 ## Scrape: a third car slides along a wall at about 60 km/h, pressed into it.
 ## Checks for at least one scrape impact and spark emission.
+## Both: driving on the road alone reports no impacts.
 ## Saves screenshots before and after the head-on and during the scrape.
 ## Args after "--": car=<id> shot=<prefix>
 
@@ -25,6 +26,9 @@ var max_part_speed := 0.0
 var scrape_kinds := {}
 var first_scrape_t := -1.0
 var max_slide := 0.0
+var last_scrape_t := -1.0
+var max_scrape_gap := 0.0
+var road_impacts := 0  ## impacts reported by the head-on cars while still far apart
 var sparks_at_scrape_start := 0
 var _shot_before := false
 var _head_on_done := false
@@ -72,6 +76,10 @@ func _ready() -> void:
 	b = _spawn(car_id, Vector3(0.4, 0.5, -20), PI, 1)
 	s = _spawn(car_id, Vector3(WALL_X - _half_width(car_id) - 0.15, 0.5, 30), 0.0, 2)
 	DamageModel.of(s).impact.connect(_on_scrape_car_impact)
+	for c in [a, b]:
+		DamageModel.of(c).impact.connect(func(_p, _n, _dv, _tg, _o, _k):
+			if a.global_position.distance_to(b.global_position) > 8.0:
+				road_impacts += 1)
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.position = Vector3(-7, 2.2, 2.5)
@@ -126,6 +134,9 @@ func _on_scrape_car_impact(_pos: Vector3, _normal: Vector3, _dv: float, tangenti
 		max_slide = maxf(max_slide, tangential)
 		if first_scrape_t < 0.0:
 			first_scrape_t = t
+		else:
+			max_scrape_gap = maxf(max_scrape_gap, t - last_scrape_t)
+		last_scrape_t = t
 
 
 func _physics_process(delta: float) -> void:
@@ -188,8 +199,8 @@ func _process(_delta: float) -> void:
 	_finished = true
 	var sparks: int = fx.emitted["sparks"] - sparks_at_scrape_start
 	var scrapes: int = scrape_kinds.get(DamageModel.KIND_SCRAPE, 0)
-	print("SMOKE_RESULT scrape impacts=%s scrapes=%d sparks=%d max_slide_ms=%.1f damage=%.0f" % [
-		str(scrape_kinds), scrapes, sparks, max_slide, DamageModel.of(s).damage])
+	print("SMOKE_RESULT scrape impacts=%s scrapes=%d sparks=%d max_slide_ms=%.1f longest_gap_s=%.2f damage=%.0f" % [
+		str(scrape_kinds), scrapes, sparks, max_slide, max_scrape_gap, DamageModel.of(s).damage])
 	var scrape_ok := scrapes >= 1 and sparks >= 1
 	if not scrape_ok:
 		print("SMOKE_FAIL scrape produced no scrape impact or no sparks")
@@ -199,12 +210,12 @@ func _process(_delta: float) -> void:
 func _report_head_on() -> void:
 	var da := DamageModel.of(a)
 	var db := DamageModel.of(b)
-	print("SMOKE_RESULT crash damage_a=%.0f damage_b=%.0f impacts_a=%d impacts_b=%d debris=%d max_part_speed_rel_ms=%.1f" % [
-		da.damage, db.damage, da.impact_points.size(), db.impact_points.size(), fx.debris.size(), max_part_speed])
+	print("SMOKE_RESULT crash damage_a=%.0f damage_b=%.0f impacts_a=%d impacts_b=%d debris=%d max_part_speed_rel_ms=%.1f road_impacts=%d" % [
+		da.damage, db.damage, da.impact_points.size(), db.impact_points.size(), fx.debris.size(), max_part_speed, road_impacts])
 	_head_on_ok = da.impact_points.size() > 0 and db.impact_points.size() > 0 and fx.debris.size() >= 1 \
-		and max_part_speed <= MAX_PART_SPEED
+		and max_part_speed <= MAX_PART_SPEED and road_impacts == 0
 	if not _head_on_ok:
-		print("SMOKE_FAIL crash did not dent, detach a bumper, or a part flew faster than %.0f m/s" % MAX_PART_SPEED)
+		print("SMOKE_FAIL crash did not dent, detach a bumper, the road reported impacts, or a part flew faster than %.0f m/s" % MAX_PART_SPEED)
 
 
 func _save(path: String) -> void:

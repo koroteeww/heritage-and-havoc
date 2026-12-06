@@ -42,8 +42,8 @@ func _ready() -> void:
 	name = "CrashFx"
 	add_to_group(GROUP)
 	sparks = _emitter(384, 0.45, Vector3(0, -12, 0), 0.07, Color(1.0, 0.75, 0.3), 6.0, false)
-	glass = _emitter(128, 1.4, Vector3(0, -9.8, 0), 0.05, Color(0.8, 0.88, 0.95), 0.0, false)
-	smoke = _emitter(96, 2.5, Vector3(0, 1.5, 0), 0.6, Color(0.22, 0.22, 0.22, 0.55), 0.0, true)
+	glass = _emitter(192, 1.4, Vector3(0, -9.8, 0), 0.06, Color(0.8, 0.88, 0.95), 1.2, false)
+	smoke = _emitter(256, 2.5, Vector3(0, 1.5, 0), 0.8, Color(0.2, 0.2, 0.2, 0.7), 0.0, true)
 	get_tree().node_added.connect(_on_node_added)
 
 
@@ -65,8 +65,10 @@ func _on_impact(pos: Vector3, normal: Vector3, _dv: float, tangential: float, ot
 				var count := 6 + int(tangential * 0.8) if kind == DamageModel.KIND_SCRAPE else (16 if kind == DamageModel.KIND_HIT else 32)
 				_burst(sparks, "sparks", pos, dir, mini(count, 32), 3.0, 4.0 + tangential * 0.5, 0.45)
 		DamageModel.KIND_GLASS:
-			var g := dm.get_parent().find_child("glass", true, false) as Node3D if dm.get_parent() else null
-			_burst(glass, "glass", g.global_position if g else pos, Vector3.UP, 40, 1.5, 4.5, 0.9)
+			# Part meshes sit at the car origin, so the glass is where its mesh bounds are.
+			var g := dm.get_parent().find_child("glass", true, false) as MeshInstance3D if dm.get_parent() else null
+			var at := g.global_transform * g.get_aabb().get_center() if g and g.mesh else pos
+			_burst(glass, "glass", at, Vector3.UP, 48, 1.5, 4.5, 0.9)
 
 
 ## Fires `count` particles from `pos`, spread around `dir`.
@@ -125,7 +127,8 @@ func _physics_process(delta: float) -> void:
 		var fw = car.get("front_weight_distribution")
 		var local := Vector3(0, 0.8, engine_end_z(float(fw) if fw != null else 0.5, 1.9))
 		var v: Vector3 = car.linear_velocity * 0.3 if car is RigidBody3D else Vector3.ZERO
-		smoke.emit_particle(Transform3D(Basis.IDENTITY, car.global_transform * local), v + Vector3.UP * 1.2,
+		var drift := Vector3(randf_range(-0.4, 0.4), randf_range(0.9, 1.5), randf_range(-0.4, 0.4))
+		smoke.emit_particle(Transform3D(Basis.IDENTITY, car.global_transform * local), v + drift,
 			Color.WHITE, Color.WHITE, EMIT_FLAGS)
 		emitted["smoke"] += 1
 
@@ -164,6 +167,7 @@ func _emitter(amount: int, lifetime: float, gravity: Vector3, size: float, color
 	mat.albedo_color = color
 	if color.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = _soft_dot()
 	if glow > 0.0:
 		mat.emission_enabled = true
 		mat.emission = color
@@ -175,3 +179,18 @@ func _emitter(amount: int, lifetime: float, gravity: Vector3, size: float, color
 	p.draw_pass_1 = quad
 	add_child(p)
 	return p
+
+
+## Round puff that fades to transparent at its edge.
+func _soft_dot() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	return tex
