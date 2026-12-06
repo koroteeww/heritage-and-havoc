@@ -9,8 +9,15 @@ display_name = "Halden 55 Spyder"
 era_year = 1955
 scene_path = "res://cars/c55_spyder/car.tscn"
 mass = 590.0
-grip = 0.88
+grip = 1.0
 top_speed_kmh = 195.0
 paint_colors = PackedColorArray(0.76, 0.77, 0.78, 1, 0.9, 0.88, 0.8, 1, 0.62, 0.1, 0.09, 1, 0.45, 0.58, 0.68, 1)
 description = "Tiny mid-engined open racer. Featherweight, nervous, quick to bite."
 power_hp = 110
+tuning = {
+"braking_grip_multiplier": 1.8,
+"countersteer_assist": 0.75,
+"front_toe": 0.0,
+"stability_yaw_strength": 5.0
+}
+steer_lock_at_speed = 0.05

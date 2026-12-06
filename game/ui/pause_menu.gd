@@ -1,9 +1,10 @@
 extends CanvasLayer
-## In-race pause: Resume, Restart, Quit to menu. Keeps running while paused
+## In-race pause: Resume, Restart, Settings, Quit to menu. Keeps running while paused
 ## and always unpauses before changing scene.
 
 var root: Control
 var resume_btn: Button
+var settings_btn: Button
 
 
 func _ready() -> void:
@@ -25,8 +26,21 @@ func _ready() -> void:
 	resume_btn = UIStyle.button("Resume", resume)
 	box.add_child(resume_btn)
 	box.add_child(UIStyle.button("Restart", restart))
+	settings_btn = UIStyle.button("Settings", open_settings)
+	box.add_child(settings_btn)
 	box.add_child(UIStyle.button("Quit to menu", quit_to_menu))
 	root.visible = false
+
+
+## Lays the settings screen over the paused race; driving assist changes reach the car at once.
+func open_settings() -> void:
+	root.visible = false
+	var s: Control = preload("res://ui/settings.tscn").instantiate()
+	s.overlay = true
+	s.closed.connect(func():
+		root.visible = true
+		settings_btn.grab_focus())
+	add_child(s)
 
 
 func _unhandled_input(event: InputEvent) -> void:

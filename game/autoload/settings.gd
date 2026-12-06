@@ -1,5 +1,5 @@
 extends Node
-## Quality presets, volumes and their persistence.
+## Quality presets, volumes, driving assists and their persistence.
 ## Preset values follow docs/tech/performance-budget.md.
 
 signal changed
@@ -29,6 +29,9 @@ const PRESETS := {
 var preset := DEFAULT_PRESET
 var music_volume := 0.8
 var sfx_volume := 0.9
+var abs_enabled := true
+var traction_control := true
+var stability_assist := true
 
 
 func _ready() -> void:
@@ -64,6 +67,30 @@ func set_volumes(music: float, sfx: float, save: bool = true) -> void:
 	if save:
 		save_settings()
 	changed.emit()
+
+
+## Switches the player's driving assists; listeners apply them to the car at once.
+func set_assists(abs_on: bool, tcs_on: bool, stability_on: bool) -> void:
+	abs_enabled = abs_on
+	traction_control = tcs_on
+	stability_assist = stability_on
+	save_settings()
+	changed.emit()
+
+
+## Turns a vehicle's ABS, traction control and yaw stability on or off. "On" restores the
+## car's own tuned value, remembered the first time this runs for the car. Stability off
+## removes only the yaw correction; the airborne upright torque stays.
+static func apply_assists(car: Vehicle, abs_on: bool, tcs_on: bool, stability_on: bool) -> void:
+	if not car.has_meta("assist_base"):
+		car.set_meta("assist_base", {
+			"tcs": car.traction_control_max_slip,
+			"yaw": car.stability_yaw_strength,
+		})
+	var base: Dictionary = car.get_meta("assist_base")
+	car.abs_enabled = abs_on
+	car.traction_control_max_slip = base["tcs"] if tcs_on else 0.0
+	car.stability_yaw_strength = base["yaw"] if stability_on else 0.0
 
 
 ## Godot fixes the renderer at startup, so the choice is written to
@@ -105,6 +132,9 @@ func save_settings(path: String = CONFIG_PATH) -> void:
 	cfg.set_value("video", "preset", preset)
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("driving", "abs", abs_enabled)
+	cfg.set_value("driving", "traction_control", traction_control)
+	cfg.set_value("driving", "stability", stability_assist)
 	cfg.save(path)
 
 
@@ -115,3 +145,6 @@ func load_settings(path: String = CONFIG_PATH) -> void:
 	preset = clampi(int(cfg.get_value("video", "preset", DEFAULT_PRESET)), 1, 5)
 	music_volume = float(cfg.get_value("audio", "music", music_volume))
 	sfx_volume = float(cfg.get_value("audio", "sfx", sfx_volume))
+	abs_enabled = bool(cfg.get_value("driving", "abs", abs_enabled))
+	traction_control = bool(cfg.get_value("driving", "traction_control", traction_control))
+	stability_assist = bool(cfg.get_value("driving", "stability", stability_assist))

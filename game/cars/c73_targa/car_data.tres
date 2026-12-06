@@ -13,3 +13,7 @@ top_speed_kmh = 215.0
 paint_colors = PackedColorArray(0.96, 0.78, 0.06, 1, 0.93, 0.42, 0.1, 1, 0.52, 0.72, 0.16, 1, 0.92, 0.91, 0.86, 1)
 description = "Mid-engined targa with the roof off. Low, light and balanced; turns in sharply."
 power_hp = 110
+tuning = {
+"countersteer_assist": 0.8
+}
+steer_lock_at_speed = 0.07
