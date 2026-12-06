@@ -67,6 +67,10 @@ extends RigidBody3D
 ## Prevents engine power from causing the tires to slip beyond this value.
 ## Values below 0 disable the effect.
 @export var traction_control_max_slip := 8.0
+## Heritage & Havoc patch: switches the antilock brakes on or off. A pulse time of 0 does
+## not turn ABS off (a tripped wheel still loses its brake for that frame and never locks
+## when nearly stopped), so the switch feeds the same allow_abs flag the handbrake uses.
+@export var abs_enabled := true
 
 @export_subgroup("Front Axle", "front_")
 ## How long the ABS releases the brake, in seconds, when the
@@ -900,7 +904,7 @@ func process_axle_drive(axle : Axle, torque : float, drive_inertia : float, delt
 		torque = 0.0
 		drive_inertia = 0.0
 	
-	var allow_abs := true
+	var allow_abs := abs_enabled  # Heritage & Havoc patch, see abs_enabled
 	
 	## If the handbrake in engaged, disable the antilock brakes
 	if axle.handbrake:

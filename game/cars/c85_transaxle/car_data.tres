@@ -13,3 +13,9 @@ top_speed_kmh = 240.0
 paint_colors = PackedColorArray(0.78, 0.04, 0.04, 1, 0.05, 0.05, 0.06, 1, 0.92, 0.92, 0.9, 1, 0.55, 0.56, 0.58, 1)
 description = "Front engine, rear transaxle, near 50/50 balance. Planted and precise at speed."
 power_hp = 190
+tuning = {
+"braking_grip_multiplier": 1.7,
+"front_arb_ratio": 0.35,
+"rear_arb_ratio": 0.3
+}
+steer_lock_at_speed = 0.08
