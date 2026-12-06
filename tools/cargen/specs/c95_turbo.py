@@ -2,7 +2,7 @@
 
 Takes the 95 Coupe's tables from _c95_shared.py and changes only what the turbo body changes:
 rear hips and arches about 9 cm wider overall, a wider rear track, a fixed flat wing on a raised
-engine lid, bigger 18-inch wheels. Width 1.80 m.
+engine lid, bigger 18-inch wheels. Width 1.83 m.
 """
 import importlib.util
 import math
