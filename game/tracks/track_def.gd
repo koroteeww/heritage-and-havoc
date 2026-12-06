@@ -26,6 +26,17 @@ enum Scenery { ALPINE, COAST, TOWN, ARENA }
 @export var shoulder_width := 1.5
 @export var kerbs_striped := false
 @export var is_arena := false
+## Run-off beyond the shoulder per point, metres, on each side. The walls stand at
+## its outer edge. Empty arrays mean no run-off (walls at the shoulder edge).
+@export var runoff_left := PackedFloat32Array()
+@export var runoff_right := PackedFloat32Array()
+## Raised kerbs per point: KERB_LEFT and KERB_RIGHT bits. Empty means none.
+@export var kerb_flags := PackedByteArray()
+## Collider group of the run-off strips, one of the surface groups cars know: "Grass" or "Dirt".
+@export var runoff_group := "Grass"
+
+const KERB_LEFT := 1
+const KERB_RIGHT := 2
 
 @export_group("Sides")
 @export var wall_left: WallStyle = WallStyle.GUARD_RAIL

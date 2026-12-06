@@ -48,6 +48,23 @@ static func corner_speed(radius: float, grip_g: float, skill_factor: float, cap:
 	return minf(v, cap * skill_factor)
 
 
+## Speed (m/s) at which a crest still leaves the car this share of its weight on the wheels.
+const CREST_LOAD := 0.3
+## Spacing of the three height samples that measure a crest, metres along the road.
+const CREST_STEP := 15.0
+
+
+## Highest speed over a crest given road heights h0, h1, h2 spaced step metres apart:
+## the speed at which the rise curving away still keeps CREST_LOAD of the car's
+## weight on its wheels. Flat road, steady slopes and dips set no limit (INF).
+static func crest_speed(h0: float, h1: float, h2: float, step: float, skill_factor: float) -> float:
+	var bend := atan((h1 - h0) / step) - atan((h2 - h1) / step)
+	if bend < 0.001:
+		return INF
+	var radius := step / bend
+	return sqrt(radius * GRAVITY * (1.0 - CREST_LOAD)) * skill_factor
+
+
 ## Radius of the turn between two tangents a given distance apart.
 static func radius_between(t1: Vector3, t2: Vector3, distance: float) -> float:
 	var ang := t1.angle_to(t2)
@@ -120,6 +137,7 @@ func _physics_process(delta: float) -> void:
 		var far := fposmod(near + 25.0, length)
 		var r := radius_between(_tangent(near), _tangent(far), 25.0)
 		target_speed = minf(corner_speed(r, lateral_grip_g, skill, max_speed_ms), speed_cap_ms * skill)
+		target_speed = minf(target_speed, minf(_crest_ahead(offset), _crest_ahead(near)))
 	var local := car.global_transform.affine_inverse() * target_point
 	var steer := steering_for(local)
 	var p := pedals_for(speed, target_speed)
@@ -161,6 +179,15 @@ func _blockers() -> Array:
 		# Cars face -Z: ahead is -z, right is +x.
 		out.append(Vector2(local.x, -local.z))
 	return out
+
+
+## Crest speed limit for the stretch of road centred at an offset.
+func _crest_ahead(at: float) -> float:
+	var length: float = track.length
+	var h0: float = track.curve.sample_baked(fposmod(at - CREST_STEP, length)).y
+	var h1: float = track.curve.sample_baked(fposmod(at, length)).y
+	var h2: float = track.curve.sample_baked(fposmod(at + CREST_STEP, length)).y
+	return crest_speed(h0, h1, h2, CREST_STEP, skill)
 
 
 func _tangent(at: float) -> Vector3:
