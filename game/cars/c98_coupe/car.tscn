@@ -1,0 +1,49 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_base.gd" id="1_base"]
+[ext_resource type="Resource" path="res://cars/c98_coupe/car_data.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://cars/c98_coupe/car.glb" id="3_model"]
+
+[sub_resource type="Curve" id="Curve_torque"]
+_data = [Vector2(0, 0.55), 0.0, 1.2, 0, 0, Vector2(0.35, 0.9), 0.55, 0.55, 0, 0, Vector2(0.63, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.87), -0.5, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(1.68, 0.5, 4.32)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_cabin"]
+radius = 0.3
+height = 2.1
+
+[node name="C98Coupe" type="RigidBody3D" node_paths=PackedStringArray("model")]
+script = ExtResource("1_base")
+data = ExtResource("2_data")
+model = NodePath("model")
+max_torque = 390.0
+max_rpm = 7300.0
+idle_rpm = 850.0
+torque_curve = SubResource("Curve_torque")
+motor_drag = 0.0025
+gear_ratios = Array[float]([3.82, 2.2, 1.52, 1.22, 1.02, 0.84])
+final_drive = 3.44
+front_torque_split = 0.0
+front_weight_distribution = 0.39
+center_of_gravity_height_offset = -0.14
+front_tire_radius = 0.32
+front_tire_width = 205.0
+front_wheel_mass = 13.0
+rear_tire_radius = 0.32
+rear_tire_width = 255.0
+rear_wheel_mass = 14.0
+coefficient_of_drag = 0.3
+frontal_area = 1.95
+
+[node name="model" parent="." instance=ExtResource("3_model")]
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="Cabin" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0.98, 0.2)
+shape = SubResource("CapsuleShape3D_cabin")
