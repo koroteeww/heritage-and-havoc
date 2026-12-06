@@ -7,6 +7,7 @@ var preview_root: Node3D
 var preview_car: Node3D
 var name_label: Label
 var era_label: Label
+var count_label: Label
 var stats_box: VBoxContainer
 
 
@@ -18,6 +19,9 @@ func _ready() -> void:
 	var title := UIStyle.title("CHOOSE YOUR CAR", 56)
 	title.position = Vector2(60, 40)
 	add_child(title)
+	count_label = UIStyle.label("", 26, UIStyle.DIM)
+	count_label.position = Vector2(64, 112)
+	add_child(count_label)
 	# 3D preview
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
@@ -118,6 +122,7 @@ func _show_car() -> void:
 	preview_car = car
 	var d := CarCatalog.data_for(id)
 	name_label.text = CarCatalog.display_name(id)
+	count_label.text = "%d / %d" % [index + 1, ids.size()]
 	era_label.text = ("%d  •  %s" % [d.era_year, d.description]) if d and d.description != "" else (str(d.era_year) if d else "Test car")
 	for c in stats_box.get_children():
 		c.queue_free()

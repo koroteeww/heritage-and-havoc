@@ -9,6 +9,9 @@ const GRID_LIFT := 0.5  ## grid slots sit at road level; cars spawn at ride heig
 const DERBY_DAMAGE_SCALE := 1.8
 const DEFAULT_ROOF := 1.3  ## m, for a car without meshes
 const DEFAULT_ERA := 1990  ## for a car without car data
+## How strongly extra power per tonne lowers an AI car's skill, and the lowest share it keeps.
+const PACE_EXPONENT := 0.2
+const PACE_FLOOR := 0.82
 
 var root: Node
 var track: Node
@@ -47,7 +50,12 @@ func spawn(player_car_id: String, ai_ids: Array[String], grid: Array) -> void:
 			_add_controller(car, PlayerController.new())
 		else:
 			# Faster drivers start nearer the front so the field spreads out.
-			var skill := 1.0 if is_player else lerpf(0.97, 0.84, float(i) / maxf(count - 2, 1))
+			# Faster drivers start nearer the front, and a car quicker than the
+			# player's drives with less skill, so a mixed-era grid stays close.
+			var skill := 1.0
+			if not is_player:
+				skill = pace_skill(lerpf(0.95, 0.89, float(i) / maxf(count - 2, 1)),
+					_power_to_weight(player_car_id), _power_to_weight(car_id))
 			var ai := _add_ai(car, skill, player_speed / 3.6, 1.0 if i % 2 == 0 else -1.0)
 			# The autopilot player is the pace reference, so it races without a persona.
 			if not is_player:
@@ -91,6 +99,19 @@ func _attach_race_nodes(car: RigidBody3D, entry: Dictionary, human: bool) -> voi
 	reset.offset_source = func(): return entry["offset"]
 	car.add_child(reset)
 	to_enable.append(reset)
+
+
+## Skill for an AI car against the player's car: unchanged for a car no quicker
+## than the player's, lower the more power per tonne it has, never below the floor.
+static func pace_skill(base: float, player_hp_per_t: float, car_hp_per_t: float) -> float:
+	if car_hp_per_t <= player_hp_per_t or player_hp_per_t <= 0.0:
+		return base
+	return base * maxf(pow(car_hp_per_t / player_hp_per_t, -PACE_EXPONENT), PACE_FLOOR)
+
+
+static func _power_to_weight(car_id: String) -> float:
+	var d := CarCatalog.data_for(car_id)
+	return d.power_hp / (d.mass / 1000.0) if d and d.mass > 0.0 else 0.0
 
 
 func _add_controller(car: RigidBody3D, pc: Node) -> void:

@@ -104,6 +104,21 @@ func test_ai_drivers_race_with_their_persona_but_the_autopilot_player_does_not()
 		assert_true((sp.cars[i].get_node("AIDriver") as AIDriver).persona_set)
 
 
+func test_a_car_as_quick_as_the_players_keeps_its_skill():
+	assert_almost_eq(RaceSpawner.pace_skill(0.95, 120.0, 120.0), 0.95, 0.0001)
+
+
+func test_a_quicker_car_drives_with_less_skill_but_never_below_the_floor():
+	var twice := RaceSpawner.pace_skill(0.95, 120.0, 240.0)
+	assert_lt(twice, 0.95)
+	assert_gt(twice, 0.95 * RaceSpawner.PACE_FLOOR)
+	assert_almost_eq(RaceSpawner.pace_skill(0.95, 120.0, 10000.0), 0.95 * RaceSpawner.PACE_FLOOR, 0.0001)
+
+
+func test_a_slower_car_is_not_slowed_further():
+	assert_almost_eq(RaceSpawner.pace_skill(0.95, 240.0, 120.0), 0.95, 0.0001)
+
+
 func test_ai_names_are_unique_within_the_race():
 	_spawn()
 	var names := {}
