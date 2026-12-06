@@ -13,3 +13,9 @@ top_speed_kmh = 290.0
 paint_colors = PackedColorArray(0.7, 0.72, 0.74, 1, 0.04, 0.04, 0.05, 1, 0.95, 0.8, 0.1, 1, 0.1, 0.22, 0.45, 1)
 description = "Wide-body twin-turbo with a fixed wing and four-wheel drive. Huge shove, big brakes, wide hips."
 power_hp = 408
+tuning = {
+"braking_grip_multiplier": 1.7,
+"front_arb_ratio": 0.35,
+"rear_arb_ratio": 0.3
+}
+steer_lock_at_speed = 0.07
