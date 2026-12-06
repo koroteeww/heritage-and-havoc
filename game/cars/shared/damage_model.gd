@@ -6,6 +6,9 @@ extends Node
 ## A car at 100 damage is wrecked.
 
 signal hit(by: Node, strength: float, damage_added: float)
+## Every contact with something other than driveable ground: walls, cars,
+## loose parts. `kind` is one of the KIND_* values; effects and sounds pick by it.
+signal impact(world_pos: Vector3, normal: Vector3, dv: float, tangential_speed: float, other: Object, kind: String)
 signal wrecked_changed(is_wrecked: bool)
 signal part_detached(part_name: String)
 
@@ -16,7 +19,18 @@ const BUMPER_DAMAGE := 18.0  ## damage in one area before its bumper falls off
 const GLASS_DAMAGE := 55.0
 const MIN_POWER := 0.35
 const MIN_STEER := 0.6
-const PART_LIFETIME := 25.0
+const HIT_DV := 7.0  ## normal m/s from which a contact is a hit rather than a tap
+const HEAVY_DV := 12.0  ## normal m/s from which a contact is a heavy hit
+const SCRAPE_SPEED := 4.0  ## sliding m/s from which a light contact is a scrape
+const IMPACT_INTERVAL := 0.05  ## one impact per car per window (20 a second) unless a stronger kind comes
+const DEBRIS_LIFETIME := 60.0  ## used when no CrashFx pool is in the scene
+const DEBRIS_SOURCE_META := "debris_of"  ## on a detached part: the car it came from
+const KIND_SCRAPE := "scrape"
+const KIND_TAP := "tap"
+const KIND_HIT := "hit"
+const KIND_HEAVY := "heavy"
+const KIND_GLASS := "glass"
+const KIND_RANK := {"scrape": 0, "tap": 1, "hit": 2, "heavy": 3, "glass": 4}
 const IMMUNE_META := "damage_immune_until"
 const IMMUNE_MS := 2000  ## grace after GO and after a reset
 const DENT_SHADER := preload("res://cars/shared/dent.gdshader")
@@ -34,7 +48,10 @@ var _ring := 0
 var _prev_velocity := Vector3.ZERO
 var _materials: Array[ShaderMaterial] = []
 var _detached := {}
-var _glass_broken := false
+var glass_broken := false
+var _glass: MeshInstance3D
+var _since_impact := INF  ## physics seconds since the last emitted impact
+var _last_rank := -1
 
 @onready var car: RigidBody3D = get_parent()
 
@@ -51,6 +68,19 @@ static func grant_immunity(c: Node, ms: int = IMMUNE_MS) -> void:
 static func is_wrecked(c: Node) -> bool:
 	var d := of(c)
 	return d != null and d.wrecked
+
+
+## Impact kind for a contact: `dv` is the velocity change along the normal,
+## `tangential` the sliding speed, `part_hit` "glass" when the contact breaks
+## intact glass. Returns "" for contacts too light to report.
+static func classify(dv: float, tangential: float, part_hit: String = "") -> String:
+	if dv >= TAP_DV:
+		if part_hit == "glass":
+			return KIND_GLASS
+		if dv >= HEAVY_DV:
+			return KIND_HEAVY
+		return KIND_HIT if dv >= HIT_DV else KIND_TAP
+	return KIND_SCRAPE if tangential >= SCRAPE_SPEED else ""
 
 
 ## Damage points for a velocity change along the contact normal.
@@ -88,6 +118,7 @@ func _ready() -> void:
 	if car == null:
 		return
 	HandlingComposer.of(car)  # captures the base values before any damage
+	_glass = car.find_child("glass", true, false) as MeshInstance3D
 	_setup_materials()
 
 
@@ -139,37 +170,83 @@ func _find_meshes(n: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if car == null:
 		return
+	_since_impact += delta
 	var v := car.linear_velocity
 	var dv_vec := v - _prev_velocity
 	_prev_velocity = v
-	if wrecked:
-		return
 	if Time.get_ticks_msec() < int(car.get_meta(IMMUNE_META, 0)):
 		return
 	var state := PhysicsServer3D.body_get_direct_state(car.get_rid())
 	if state == null or state.get_contact_count() == 0:
 		return
+	# The hardest contact this step; when none reaches a tap, the fastest-sliding one.
 	var best_dv := 0.0
-	var best_i := -1
+	var hard_i := -1
+	var best_slide := 0.0
+	var slide_i := -1
+	var slides := PackedFloat32Array()
+	slides.resize(state.get_contact_count())
 	var up := car.global_transform.basis.y
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)  # world-space normal pointing at this car
-		var other := state.get_contact_collider_object(i)
-		if is_ground_contact(n, other, up):
+		if is_ground_contact(n, state.get_contact_collider_object(i), up):
 			continue
+		var rel := state.get_contact_local_velocity_at_position(i) - state.get_contact_collider_velocity_at_position(i)
+		slides[i] = (rel - n * rel.dot(n)).length()
 		var along := absf(dv_vec.dot(n))
 		if along > best_dv:
 			best_dv = along
-			best_i = i
-	if best_i < 0 or best_dv < TAP_DV:
+			hard_i = i
+		if slides[i] > best_slide:
+			best_slide = slides[i]
+			slide_i = i
+	var i := hard_i if best_dv >= TAP_DV or slide_i < 0 else slide_i
+	if i < 0:
 		return
 	# Contact positions are reported in world space (relative to the world origin).
-	var world_pos := state.get_contact_local_position(best_i)
-	var normal := state.get_contact_local_normal(best_i)
-	apply_impact(world_pos, normal, best_dv, state.get_contact_collider_object(best_i))
+	var n := state.get_contact_local_normal(i)
+	handle_contact(state.get_contact_local_position(i), n, absf(dv_vec.dot(n)), slides[i],
+		state.get_contact_collider_object(i))
+
+
+## One contact this step: reports it as an impact (at most one per
+## IMPACT_INTERVAL, unless a stronger kind arrives) and applies its damage.
+## Returns the kind reported, or "" when the contact is ground, too light or held back.
+func handle_contact(world_pos: Vector3, normal: Vector3, dv: float, tangential: float, other: Object) -> String:
+	if is_ground_contact(normal, other, car.global_transform.basis.y):
+		return ""
+	var breaks_glass := _breaks_glass(world_pos, dv)
+	var kind := classify(dv, tangential, "glass" if breaks_glass else "")
+	if kind == "":
+		return ""
+	var rank: int = KIND_RANK[kind]
+	var reported := ""
+	if _since_impact >= IMPACT_INTERVAL or rank > _last_rank:
+		_since_impact = 0.0
+		_last_rank = rank
+		reported = kind
+		impact.emit(world_pos, normal, dv, tangential, other, kind)
+	if dv >= TAP_DV:
+		apply_impact(world_pos, normal, dv, other)
+		if breaks_glass and not glass_broken:
+			_shatter_glass()
+	return reported
+
+
+## True when a contact this hard breaks the still intact glass: a hit on the
+## glass itself, or the damage it adds reaching the glass threshold.
+func _breaks_glass(world_pos: Vector3, dv: float) -> bool:
+	if glass_broken or wrecked or _glass == null or dv < TAP_DV:
+		return false
+	if damage + damage_for_dv(dv) * damage_scale >= GLASS_DAMAGE:
+		return true
+	if dv < HIT_DV:
+		return false
+	var to_glass := _glass.global_transform.affine_inverse() * world_pos
+	return _glass.get_aabb().grow(0.15).has_point(to_glass)
 
 
 ## Records one impact: dent, damage and its effects.
@@ -224,7 +301,7 @@ func _check_parts() -> void:
 		_detach("bumper_front")
 	if rear_damage >= BUMPER_DAMAGE:
 		_detach("bumper_rear")
-	if damage >= GLASS_DAMAGE and not _glass_broken:
+	if damage >= GLASS_DAMAGE and not glass_broken:
 		_shatter_glass()
 
 
@@ -263,11 +340,16 @@ func _spawn_debris(mi: MeshInstance3D) -> void:
 	body.linear_velocity = car.linear_velocity * 0.8 + Vector3.UP * 2.0
 	body.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
 	body.add_collision_exception_with(car)
-	get_tree().create_timer(PART_LIFETIME).timeout.connect(body.queue_free)
+	body.set_meta(DEBRIS_SOURCE_META, car)
+	var fx := CrashFx.find(get_tree())
+	if fx:
+		fx.add_debris(body)
+	else:
+		get_tree().create_timer(DEBRIS_LIFETIME, true, true).timeout.connect(body.queue_free)
 
 
 func _shatter_glass() -> void:
-	_glass_broken = true
+	glass_broken = true
 	var glass := car.find_child("glass", true, false) as MeshInstance3D
 	if glass == null:
 		return
@@ -276,22 +358,3 @@ func _shatter_glass() -> void:
 		if m is ShaderMaterial:
 			m.set_shader_parameter("albedo", Color(0.75, 0.78, 0.8))
 			m.set_shader_parameter("roughness", 0.9)
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = 40
-	p.lifetime = 1.2
-	p.explosiveness = 0.9
-	p.direction = Vector3.UP
-	p.spread = 70.0
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 5.0
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.05, 0.05)
-	var pm := StandardMaterial3D.new()
-	pm.albedo_color = Color(0.85, 0.9, 0.95)
-	pm.metallic = 0.8
-	pm.roughness = 0.1
-	quad.material = pm
-	p.mesh = quad
-	glass.add_child(p)
-	p.emitting = true

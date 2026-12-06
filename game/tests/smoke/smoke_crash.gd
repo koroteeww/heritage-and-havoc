@@ -1,15 +1,37 @@
 extends Node3D
-## Crash smoke: two cars meet nose to nose at about 60 km/h on flat ground.
-## Checks for a dent, a detached front bumper and no physics explosion, and
-## saves screenshots before and after. Args after "--": car=<id> shot=<prefix>
+## Crash smoke in two scenarios on flat ground, run one after the other.
+## Head-on: two cars meet nose to nose at about 60 km/h. Checks for dents, a
+## detached front bumper, and that no detached part moves faster than
+## MAX_PART_SPEED relative to the car it came from (no physics explosion).
+## Scrape: a third car slides along a wall at about 60 km/h, pressed into it.
+## Checks for at least one scrape impact and spark emission.
+## Saves screenshots before and after the head-on and during the scrape.
+## Args after "--": car=<id> shot=<prefix>
+
+const MAX_PART_SPEED := 30.0
+const HEAD_ON_END := 8.0
+const SCRAPE_END := 16.0
+const WALL_X := 50.0  ## inner face of the scrape wall
+const SCRAPE_PUSH := 2.5  ## m/s² pressing the scraping car into the wall
 
 var a: RigidBody3D
 var b: RigidBody3D
+var s: RigidBody3D
+var fx: CrashFx
 var cam: Camera3D
 var t := 0.0
 var shot := ""
 var max_part_speed := 0.0
+var scrape_kinds := {}
+var first_scrape_t := -1.0
+var max_slide := 0.0
+var sparks_at_scrape_start := 0
 var _shot_before := false
+var _head_on_done := false
+var _scrape_shot := false
+var _finished := false
+var _head_on_ok := false
+var _holding_camera := false  ## the head-on "after" shot is being saved
 
 
 func arg(key: String, default: String) -> String:
@@ -19,6 +41,8 @@ func arg(key: String, default: String) -> String:
 func _ready() -> void:
 	shot = arg("shot", "")
 	var car_id := arg("car", "c64_coupe")
+	fx = CrashFx.new()
+	add_child(fx)
 	var ground := StaticBody3D.new()
 	ground.add_to_group("Road")
 	var cs := CollisionShape3D.new()
@@ -33,6 +57,7 @@ func _ready() -> void:
 	mesh.mesh = pm
 	ground.add_child(mesh)
 	add_child(ground)
+	_add_wall()
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, -150, 0)
 	sun.shadow_enabled = true
@@ -45,10 +70,39 @@ func _ready() -> void:
 	add_child(env)
 	a = _spawn(car_id, Vector3(0, 0.5, 20), 0.0, 0)  # faces -Z, toward b
 	b = _spawn(car_id, Vector3(0.4, 0.5, -20), PI, 1)
+	s = _spawn(car_id, Vector3(WALL_X - _half_width(car_id) - 0.15, 0.5, 30), 0.0, 2)
+	DamageModel.of(s).impact.connect(_on_scrape_car_impact)
 	cam = Camera3D.new()
 	add_child(cam)
 	cam.position = Vector3(-7, 2.2, 2.5)
 	cam.look_at(Vector3(0, 0.7, 0))
+
+
+func _add_wall() -> void:
+	var wall := StaticBody3D.new()
+	wall.add_to_group("track_wall")
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 1.4, 130)
+	cs.shape = box
+	wall.add_child(cs)
+	var mesh := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = box.size
+	mesh.mesh = bm
+	wall.add_child(mesh)
+	wall.position = Vector3(WALL_X + 0.5, 0.7, -25)
+	add_child(wall)
+
+
+func _half_width(id: String) -> float:
+	var probe := CarCatalog.instantiate(id, 0)
+	var w := 0.9
+	for c in probe.get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D:
+			w = maxf(w, c.shape.size.x * 0.5)
+	probe.free()
+	return w
 
 
 func _spawn(id: String, pos: Vector3, yaw: float, paint: int) -> RigidBody3D:
@@ -64,46 +118,93 @@ func _spawn(id: String, pos: Vector3, yaw: float, paint: int) -> RigidBody3D:
 	return c
 
 
+func _on_scrape_car_impact(_pos: Vector3, _normal: Vector3, _dv: float, tangential: float, _other: Object, kind: String) -> void:
+	if t < HEAD_ON_END:
+		return
+	scrape_kinds[kind] = scrape_kinds.get(kind, 0) + 1
+	if kind == DamageModel.KIND_SCRAPE:
+		max_slide = maxf(max_slide, tangential)
+		if first_scrape_t < 0.0:
+			first_scrape_t = t
+
+
 func _physics_process(delta: float) -> void:
 	t += delta
 	if t < 1.0:
 		return
-	# Drive both cars straight at each other, then hold their speed near 60 km/h.
+	# Drive both head-on cars straight at each other, then hold their speed near 60 km/h.
 	for c: RigidBody3D in [a, b]:
-		var speed := c.linear_velocity.length()
-		c.steering_input = 0.0
-		c.throttle_input = 1.0 if speed < 16.5 and t < 6.0 else 0.0
-		c.brake_input = 0.0
-	for n in get_children():
-		if n is RigidBody3D and n != a and n != b:
-			max_part_speed = maxf(max_part_speed, n.linear_velocity.length())
-	max_part_speed = maxf(max_part_speed, maxf(a.linear_velocity.length(), b.linear_velocity.length()))
+		_drive(c, t < 6.0)
+	# The scrape car waits for the head-on to finish, then slides along the wall.
+	if t < HEAD_ON_END:
+		s.brake_input = 1.0
+	else:
+		_drive(s, t < SCRAPE_END)
+		s.apply_central_force(Vector3.RIGHT * s.mass * SCRAPE_PUSH)
+	for part in fx.debris:
+		if not is_instance_valid(part):
+			continue
+		var src = part.get_meta(DamageModel.DEBRIS_SOURCE_META, null)
+		if src is RigidBody3D:
+			max_part_speed = maxf(max_part_speed, (part.linear_velocity - src.linear_velocity).length())
+
+
+func _drive(c: RigidBody3D, go: bool) -> void:
+	var speed := c.linear_velocity.length()
+	c.steering_input = 0.0
+	c.throttle_input = 1.0 if speed < 16.5 and go else 0.0
+	c.brake_input = 0.0
 
 
 func _process(_delta: float) -> void:
+	if _finished:
+		return
 	if shot != "" and not _shot_before and a.global_position.distance_to(b.global_position) < 9.0:
 		_shot_before = true
 		_save(shot + "_before.png")
-	if t < 8.0:
+	if t >= HEAD_ON_END and not _head_on_done:
+		_head_on_done = true
+		_report_head_on()
+		cam.position = Vector3(-5.5, 1.8, (a.global_position.z + b.global_position.z) * 0.5 + 3.0)
+		cam.look_at((a.global_position + b.global_position) * 0.5 + Vector3.UP * 0.5)
+		sparks_at_scrape_start = fx.emitted["sparks"]
+		if shot != "":
+			_holding_camera = true
+			await get_tree().process_frame
+			await _save(shot + "_after.png")
+			_holding_camera = false
 		return
-	set_process(false)
+	if not _head_on_done or _holding_camera:
+		return
+	# Follow the scraping car from ahead and beside it, looking back at the wall contact.
+	var contact := s.global_position + Vector3(0.9, 0.3, 0.0)
+	cam.position = s.global_position + Vector3(-1.8, 1.6, -5.0)
+	cam.look_at(contact)
+	if shot != "" and not _scrape_shot and first_scrape_t > 0.0 and t > first_scrape_t + 1.0:
+		_scrape_shot = true
+		_save(shot + "_scrape.png")
+	if t < SCRAPE_END:
+		return
+	_finished = true
+	var sparks: int = fx.emitted["sparks"] - sparks_at_scrape_start
+	var scrapes: int = scrape_kinds.get(DamageModel.KIND_SCRAPE, 0)
+	print("SMOKE_RESULT scrape impacts=%s scrapes=%d sparks=%d max_slide_ms=%.1f damage=%.0f" % [
+		str(scrape_kinds), scrapes, sparks, max_slide, DamageModel.of(s).damage])
+	var scrape_ok := scrapes >= 1 and sparks >= 1
+	if not scrape_ok:
+		print("SMOKE_FAIL scrape produced no scrape impact or no sparks")
+	get_tree().quit(0 if _head_on_ok and scrape_ok else 1)
+
+
+func _report_head_on() -> void:
 	var da := DamageModel.of(a)
 	var db := DamageModel.of(b)
-	var debris := 0
-	for n in get_children():
-		if n is RigidBody3D and n != a and n != b:
-			debris += 1
-	print("SMOKE_RESULT crash damage_a=%.0f damage_b=%.0f impacts_a=%d impacts_b=%d debris=%d max_speed_ms=%.1f" % [
-		da.damage, db.damage, da.impact_points.size(), db.impact_points.size(), debris, max_part_speed])
-	var ok := da.impact_points.size() > 0 and db.impact_points.size() > 0 and debris >= 1 and max_part_speed < 100.0
-	if not ok:
-		print("SMOKE_FAIL crash did not dent, detach a bumper, or exploded")
-	cam.position = Vector3(-5.5, 1.8, (a.global_position.z + b.global_position.z) * 0.5 + 3.0)
-	cam.look_at((a.global_position + b.global_position) * 0.5 + Vector3.UP * 0.5)
-	if shot != "":
-		await get_tree().process_frame
-		await _save(shot + "_after.png")
-	get_tree().quit(0 if ok else 1)
+	print("SMOKE_RESULT crash damage_a=%.0f damage_b=%.0f impacts_a=%d impacts_b=%d debris=%d max_part_speed_rel_ms=%.1f" % [
+		da.damage, db.damage, da.impact_points.size(), db.impact_points.size(), fx.debris.size(), max_part_speed])
+	_head_on_ok = da.impact_points.size() > 0 and db.impact_points.size() > 0 and fx.debris.size() >= 1 \
+		and max_part_speed <= MAX_PART_SPEED
+	if not _head_on_ok:
+		print("SMOKE_FAIL crash did not dent, detach a bumper, or a part flew faster than %.0f m/s" % MAX_PART_SPEED)
 
 
 func _save(path: String) -> void:

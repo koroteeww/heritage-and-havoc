@@ -30,6 +30,7 @@ func _ready() -> void:
 	if RaceUtil.cmdline_arg("laps", "") != "":
 		GameSession.laps = int(RaceUtil.cmdline_arg("laps", "3"))
 	_load_track()
+	add_child(CrashFx.new())  # before the cars, so it hears every car's impacts
 	_spawn_cars()
 	_setup_camera_and_ui()
 	if smoke:
