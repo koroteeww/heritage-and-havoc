@@ -30,6 +30,7 @@ var k: RigidBody3D  ## the striker
 var max_roll_deg := 0.0
 var max_struck_dv := 0.0  ## largest one-step velocity change of the struck car
 var _struck_prev_v := Vector3.ZERO
+var min_upright_spring := INF  ## lowest upright spring of the struck car during the roll
 var _launched := false
 var _roll_shot := false
 var _scrape_ok := false
@@ -196,6 +197,7 @@ func _physics_process(delta: float) -> void:
 		max_roll_deg = maxf(max_roll_deg, rad_to_deg(acos(up_dot)))
 		max_struck_dv = maxf(max_struck_dv, (r.linear_velocity - _struck_prev_v).length())
 		_struck_prev_v = r.linear_velocity
+		min_upright_spring = minf(min_upright_spring, float(r.get("stability_upright_spring")))
 	for part in fx.debris:
 		if not is_instance_valid(part):
 			continue
@@ -253,8 +255,9 @@ func _process(_delta: float) -> void:
 		return
 	_finished = true
 	var rd := DamageModel.of(r)
-	print("SMOKE_RESULT rollover max_roll_deg=%.0f max_struck_dv_ms=%.1f struck_damage=%.0f upright_spring_now=%.2f wrecked=%s" % [
-		max_roll_deg, max_struck_dv, rd.damage, r.get("stability_upright_spring"), str(rd.wrecked)])
+	print("SMOKE_RESULT rollover max_roll_deg=%.0f max_struck_dv_ms=%.1f struck_damage=%.0f dents=%d min_upright_spring=%.2f upright_spring_now=%.2f wrecked=%s" % [
+		max_roll_deg, max_struck_dv, rd.damage, rd.impact_points.size(), min_upright_spring,
+		r.get("stability_upright_spring"), str(rd.wrecked)])
 	var roll_ok := max_roll_deg >= ROLL_MIN_DEG
 	if not roll_ok:
 		print("SMOKE_FAIL rollover: the struck car tilted only %.0f degrees, under %.0f" % [max_roll_deg, ROLL_MIN_DEG])
