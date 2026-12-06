@@ -119,7 +119,8 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	if _racing:
-		_frame_times.append(delta)
+		# Frame time on the wall clock, so slow motion does not look like a faster frame rate.
+		_frame_times.append(delta / maxf(Engine.time_scale, 0.01))
 		_race_time += delta
 		if slowmo_at > 0.0 and _race_time >= slowmo_at and player:
 			slowmo_at = 0.0
