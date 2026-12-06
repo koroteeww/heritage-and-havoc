@@ -35,6 +35,16 @@ const IMMUNE_META := "damage_immune_until"
 const IMMUNE_MS := 2000  ## grace after GO and after a reset
 const DENT_SHADER := preload("res://cars/shared/dent.gdshader")
 const DENT_PARTS := ["body", "bumper_front", "bumper_rear", "glass", "lights_front", "lights_rear", "trim"]
+const PANEL_PARTS := ["body", "bumper_front", "bumper_rear"]
+const DENT_MAX_DEPTH := 0.25  ## m; deepest a dent gets on body panels, however often it is hit
+const TRIM_MAX_DEPTH := 0.16  ## m; the same for glass, lights and trim
+const DENT_MAX_RADIUS := 0.85  ## m
+const DENT_WIDEN := 0.05  ## m added to a dent's radius when another hit joins it
+const BENT_WHEEL_REACH := 0.6  ## m from a front hub within which a heavy hit bends that wheel
+const BENT_TOE := 0.015  ## rad a bent wheel points off line, toward its own side
+const BENT_CAMBER := 0.12  ## rad a bent wheel visibly leans
+const UPRIGHT_OFF_TIME := 3.0  ## s without the airborne upright assist after a heavy hit
+const UPRIGHT_KEYS := ["stability_upright_spring", "stability_upright_damping"]
 
 var damage := 0.0
 ## Multiplies damage from every hit (the derby uses more than races).
@@ -44,7 +54,8 @@ var front_damage := 0.0
 var rear_damage := 0.0
 var impact_points: Array[Vector4] = []  ## car-local position + radius
 var impact_dirs: Array[Vector4] = []  ## car-local push direction + depth
-var _ring := 0
+## Radians the bent front wheels steer the car on their own; positive pulls left.
+var steer_bias := 0.0
 var _prev_velocity := Vector3.ZERO
 var _materials: Array[ShaderMaterial] = []
 var _detached := {}
@@ -52,6 +63,9 @@ var glass_broken := false
 var _glass: MeshInstance3D
 var _since_impact := INF  ## physics seconds since the last emitted impact
 var _last_rank := -1
+var _bent := {}  ## front wheel property name -> true once bent
+var _upright_base := {}  ## the car's own upright spring and damping
+var _upright_off_t := 0.0  ## seconds left without the upright assist
 
 @onready var car: RigidBody3D = get_parent()
 
@@ -91,7 +105,7 @@ static func damage_for_dv(dv: float) -> float:
 ## Dent depth (m) and radius (m) for a velocity change.
 static func dent_for_dv(dv: float) -> Vector2:
 	var over := maxf(dv - TAP_DV, 0.0)
-	return Vector2(clampf(0.015 + over * 0.009, 0.0, 0.16), clampf(0.35 + over * 0.03, 0.35, 0.85))
+	return Vector2(clampf(0.015 + over * 0.009, 0.0, DENT_MAX_DEPTH), clampf(0.35 + over * 0.03, 0.35, DENT_MAX_RADIUS))
 
 
 ## Engine power multiplier for a damage level.
@@ -118,6 +132,10 @@ func _ready() -> void:
 	if car == null:
 		return
 	HandlingComposer.of(car)  # captures the base values before any damage
+	for key in UPRIGHT_KEYS:
+		var v = car.get(key)
+		if v != null:
+			_upright_base[key] = float(v)
 	_glass = car.find_child("glass", true, false) as MeshInstance3D
 	_setup_materials()
 
@@ -141,6 +159,7 @@ func _setup_materials() -> void:
 					mat.set_shader_parameter("emission", src.emission)
 					mat.set_shader_parameter("emission_energy", src.emission_energy_multiplier)
 			mat.set_shader_parameter("to_car", Projection(to_car))
+			mat.set_shader_parameter("max_depth", DENT_MAX_DEPTH if _is_panel(mi) else TRIM_MAX_DEPTH)
 			mi.set_surface_override_material(s, mat)
 			_materials.append(mat)
 
@@ -154,6 +173,16 @@ func _is_dent_part(mi: MeshInstance3D) -> bool:
 			return true
 	# Unknown car models (like the demo car): dent everything except wheels.
 	return not _has_named_parts()
+
+
+func _is_panel(mi: MeshInstance3D) -> bool:
+	if not _has_named_parts():
+		return true
+	var n := String(mi.name).to_lower()
+	for p in PANEL_PARTS:
+		if n.begins_with(p):
+			return true
+	return false
 
 
 func _has_named_parts() -> bool:
@@ -174,6 +203,10 @@ func _physics_process(delta: float) -> void:
 	if car == null:
 		return
 	_since_impact += delta
+	if _upright_off_t > 0.0:
+		_upright_off_t -= delta
+		if _upright_off_t <= 0.0 and not wrecked:
+			_set_upright(true)
 	var v := car.linear_velocity
 	var dv_vec := v - _prev_velocity
 	_prev_velocity = v
@@ -265,27 +298,83 @@ func apply_impact(world_pos: Vector3, normal: Vector3, dv: float, by: Object = n
 	else:
 		rear_damage += added
 	_apply_handling()
+	if dv >= HEAVY_DV:
+		_upright_off_t = UPRIGHT_OFF_TIME
+		_set_upright(false)
+		_bend_wheel_near(local_pos)
 	_check_parts()
 	hit.emit(by, dv * car.mass, added)
 	if damage >= 100.0:
 		wrecked = true
 		_apply_handling()
+		_set_upright(false)
 		wrecked_changed.emit(true)
 
 
+## A hit within one radius of an existing dent deepens and widens that dent;
+## a hit elsewhere takes a free slot, or replaces the shallowest dent once all
+## are used (if it is deeper).
 func _add_impact(point: Vector4, dir: Vector4) -> void:
-	if impact_points.size() < MAX_IMPACTS:
+	var p := Vector3(point.x, point.y, point.z)
+	var near := -1
+	var near_d := INF
+	for i in impact_points.size():
+		var o := impact_points[i]
+		var d := p.distance_to(Vector3(o.x, o.y, o.z))
+		if d <= o.w and d < near_d:
+			near = i
+			near_d = d
+	if near >= 0:
+		var op := impact_points[near]
+		var od := impact_dirs[near]
+		var weight := od.w + dir.w
+		var c := (Vector3(op.x, op.y, op.z) * od.w + p * dir.w) / weight
+		var n := Vector3(od.x, od.y, od.z) * od.w + Vector3(dir.x, dir.y, dir.z) * dir.w
+		n = n.normalized() if n.length_squared() > 0.0 else Vector3(od.x, od.y, od.z)
+		impact_points[near] = Vector4(c.x, c.y, c.z, minf(maxf(op.w, point.w) + DENT_WIDEN, DENT_MAX_RADIUS))
+		impact_dirs[near] = Vector4(n.x, n.y, n.z, minf(od.w + dir.w, DENT_MAX_DEPTH))
+	elif impact_points.size() < MAX_IMPACTS:
 		impact_points.append(point)
 		impact_dirs.append(dir)
 	else:
-		impact_points[_ring] = point
-		impact_dirs[_ring] = dir
-		_ring = (_ring + 1) % MAX_IMPACTS
+		var shallowest := 0
+		for i in impact_dirs.size():
+			if impact_dirs[i].w < impact_dirs[shallowest].w:
+				shallowest = i
+		if dir.w <= impact_dirs[shallowest].w:
+			return
+		impact_points[shallowest] = point
+		impact_dirs[shallowest] = dir
 	for m in _materials:
 		m.set_shader_parameter("impact_count", impact_points.size())
 		m.set_shader_parameter("impacts", impact_points)
 		m.set_shader_parameter("dirs", impact_dirs)
 		m.set_shader_parameter("scratch", damage / 100.0)
+
+
+## Turns the airborne upright assist off (so a heavy hit can roll the car) or
+## back to the car's own values.
+func _set_upright(on: bool) -> void:
+	for key in _upright_base:
+		car.set(key, _upright_base[key] if on else 0.0)
+
+
+## A heavy hit near a front hub knocks that wheel out of line once: it points
+## off toward its own side, which pulls the car for every driver, and leans.
+func _bend_wheel_near(local_pos: Vector3) -> void:
+	for prop in ["front_left_wheel", "front_right_wheel"]:
+		var w = car.get(prop)
+		if not (w is Wheel) or _bent.has(prop):
+			continue
+		var hub: Vector3 = car.to_local(w.wheel_node.global_position) if w.wheel_node else w.position
+		if local_pos.distance_to(hub) > BENT_WHEEL_REACH:
+			continue
+		var side := 1.0 if prop == "front_left_wheel" else -1.0
+		_bent[prop] = true
+		w.toe += side * BENT_TOE
+		steer_bias += side * BENT_TOE
+		if w.wheel_node:
+			w.wheel_node.rotation.z = -side * BENT_CAMBER
 
 
 func _apply_handling() -> void:
