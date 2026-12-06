@@ -31,7 +31,7 @@ const KIND_HIT := "hit"
 const KIND_HEAVY := "heavy"
 const KIND_GLASS := "glass"
 const KIND_RANK := {"scrape": 0, "tap": 1, "hit": 2, "heavy": 3, "glass": 4}
-const IMMUNE_META := "damage_immune_until"
+const IMMUNE_META := "damage_immune_until"  ## milliseconds of physics time left without damage
 const IMMUNE_MS := 2000  ## grace after GO and after a reset
 const DENT_SHADER := preload("res://cars/shared/dent.gdshader")
 const DENT_PARTS := ["body", "bumper_front", "bumper_rear", "glass", "lights_front", "lights_rear", "trim"]
@@ -74,9 +74,14 @@ static func of(c: Node) -> DamageModel:
 	return c.get_node_or_null("DamageModel") as DamageModel if c else null
 
 
-## No damage for `ms` milliseconds from now; a negative value means until further notice.
+## No damage for the next `ms` milliseconds of physics time; a negative value means until
+## further notice. Physics time, so slow motion does not shorten the grace.
 static func grant_immunity(c: Node, ms: int = IMMUNE_MS) -> void:
-	c.set_meta(IMMUNE_META, (1 << 50) if ms < 0 else Time.get_ticks_msec() + ms)
+	c.set_meta(IMMUNE_META, float(1 << 50) if ms < 0 else float(ms))
+
+
+static func is_immune(c: Node) -> bool:
+	return float(c.get_meta(IMMUNE_META, 0.0)) > 0.0
 
 
 static func is_wrecked(c: Node) -> bool:
@@ -210,7 +215,8 @@ func _physics_process(delta: float) -> void:
 	var v := car.linear_velocity
 	var dv_vec := v - _prev_velocity
 	_prev_velocity = v
-	if Time.get_ticks_msec() < int(car.get_meta(IMMUNE_META, 0)):
+	if is_immune(car):
+		car.set_meta(IMMUNE_META, float(car.get_meta(IMMUNE_META)) - delta * 1000.0)
 		return
 	var state := PhysicsServer3D.body_get_direct_state(car.get_rid())
 	if state == null or state.get_contact_count() == 0:

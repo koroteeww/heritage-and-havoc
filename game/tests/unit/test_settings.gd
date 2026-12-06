@@ -172,3 +172,16 @@ func test_pause_menu_opens_settings_over_the_race_and_back_returns():
 	assert_false(pause.root.visible)
 	overlay._back()
 	assert_true(pause.root.visible)
+
+
+func test_crash_camera_is_on_by_default_and_off_persists():
+	var path := _tmp("test_settings_crash_cam.cfg")
+	var a = SettingsScript.new()
+	assert_true(a.crash_camera)
+	a.crash_camera = false
+	a.save_settings(path)
+	var b = SettingsScript.new()
+	b.load_settings(path)
+	assert_false(b.crash_camera)
+	a.free()
+	b.free()

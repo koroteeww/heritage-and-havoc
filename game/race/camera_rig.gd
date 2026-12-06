@@ -6,6 +6,9 @@ extends Camera3D
 ## looking slightly down at a point ahead of the car, a vertical field of view near 56° that
 ## widens a little with speed, and a soft yaw lag so the car swings 10–20° off the camera axis
 ## in corners before the camera catches up.
+##
+## The crash camera can pull it away to circle a point: it sets `orbit_center`, `orbit_angle`
+## and `orbit_weight` (0 = chase view, 1 = fully on the orbit), and the rig blends between them.
 
 enum View { CHASE, FAR, BUMPER }
 
@@ -21,9 +24,15 @@ const MAX_LAG_DEG := 20.0
 ## Degrees the field of view opens by at FOV_FULL_KMH and above.
 const FOV_GAIN := 8.0
 const FOV_FULL_KMH := 250.0
+const ORBIT_RADIUS := 6.5  ## m from the orbit centre on the ground plane
+const ORBIT_HEIGHT := 2.2  ## m above the orbit centre
+const ORBIT_LOOK_HEIGHT := 0.6  ## m above the orbit centre the camera looks at
 
 var target: Node3D
 var view := View.CHASE
+var orbit_weight := 0.0
+var orbit_center := Vector3.ZERO
+var orbit_angle := 0.0  ## radians around world up; 0 puts the camera on the +Z side
 var _smoothed_dir := Vector3.FORWARD
 var _snap := true
 
@@ -47,6 +56,17 @@ static func limit_lag(dir: Vector3, fwd: Vector3) -> Vector3:
 static func follow_dir(dir: Vector3, fwd: Vector3, delta: float) -> Vector3:
 	var k := 1.0 - exp(-delta / LAG_TIME)
 	return limit_lag(dir.slerp(fwd, k).normalized(), fwd)
+
+
+## Camera placement on the orbit around `center` at `angle`, looking at the centre.
+static func orbit_transform(center: Vector3, angle: float) -> Transform3D:
+	var pos := center + Vector3(sin(angle), 0.0, cos(angle)) * ORBIT_RADIUS + Vector3.UP * ORBIT_HEIGHT
+	return Transform3D(Basis(), pos).looking_at(center + Vector3.UP * ORBIT_LOOK_HEIGHT, Vector3.UP)
+
+
+## Orbit angle that puts the camera on the same side of `center` as `pos`.
+static func angle_towards(center: Vector3, pos: Vector3) -> float:
+	return atan2(pos.x - center.x, pos.z - center.z)
 
 
 func follow(car: Node3D) -> void:
@@ -94,3 +114,5 @@ func _physics_process(delta: float) -> void:
 		look_at(look, Vector3.UP)
 	var target_fov := fov_at(float(cfg["fov"]), vel.length() * 3.6)
 	fov = lerpf(fov, target_fov, clampf(delta * 3.0, 0.0, 1.0))
+	if orbit_weight > 0.0:
+		global_transform = global_transform.interpolate_with(orbit_transform(orbit_center, orbit_angle), orbit_weight)

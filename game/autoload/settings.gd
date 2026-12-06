@@ -32,6 +32,8 @@ var sfx_volume := 0.9
 var abs_enabled := true
 var traction_control := true
 var stability_assist := true
+## Slow motion and an orbiting camera on big crashes involving the player.
+var crash_camera := true
 
 
 func _ready() -> void:
@@ -74,6 +76,12 @@ func set_assists(abs_on: bool, tcs_on: bool, stability_on: bool) -> void:
 	abs_enabled = abs_on
 	traction_control = tcs_on
 	stability_assist = stability_on
+	save_settings()
+	changed.emit()
+
+
+func set_crash_camera(on: bool) -> void:
+	crash_camera = on
 	save_settings()
 	changed.emit()
 
@@ -135,6 +143,7 @@ func save_settings(path: String = CONFIG_PATH) -> void:
 	cfg.set_value("driving", "abs", abs_enabled)
 	cfg.set_value("driving", "traction_control", traction_control)
 	cfg.set_value("driving", "stability", stability_assist)
+	cfg.set_value("driving", "crash_camera", crash_camera)
 	cfg.save(path)
 
 
@@ -148,3 +157,4 @@ func load_settings(path: String = CONFIG_PATH) -> void:
 	abs_enabled = bool(cfg.get_value("driving", "abs", abs_enabled))
 	traction_control = bool(cfg.get_value("driving", "traction_control", traction_control))
 	stability_assist = bool(cfg.get_value("driving", "stability", stability_assist))
+	crash_camera = bool(cfg.get_value("driving", "crash_camera", crash_camera))

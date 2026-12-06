@@ -103,3 +103,20 @@ func test_scrape_volume_follows_the_effects_setting():
 	snd._physics_process(0.01)
 	assert_almost_eq(snd.scrape.volume_db, full + linear_to_db(0.25), 0.01)
 	Settings.sfx_volume = saved
+
+
+func test_engine_and_crash_pitch_follow_slow_motion():
+	var c: Array = _car_with_sounds()
+	var dm: DamageModel = c[0]
+	var snd: CarSounds = c[1]
+	dm.impact.emit(Vector3.ZERO, Vector3.BACK, 16.0, 0.0, null, "heavy")
+	snd._physics_process(0.01)
+	var engine_full := snd.engine.pitch_scale
+	var crash_full := snd.crash.pitch_scale
+	Engine.time_scale = 0.3
+	snd._physics_process(0.01)
+	var engine_slow := snd.engine.pitch_scale
+	var crash_slow := snd.crash.pitch_scale
+	Engine.time_scale = 1.0
+	assert_almost_eq(engine_slow, engine_full * 0.3, 0.001)
+	assert_almost_eq(crash_slow, crash_full * 0.3, 0.001)

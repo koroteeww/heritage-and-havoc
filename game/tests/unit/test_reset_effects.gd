@@ -30,4 +30,4 @@ func test_reset_keeps_damage_and_grants_immunity():
 	mon.offset_source = func(): return 40.0
 	mon._do_reset()
 	assert_eq(dm.damage, before, "a reset never repairs or adds damage")
-	assert_gt(int(car.get_meta(DamageModel.IMMUNE_META, 0)), Time.get_ticks_msec())
+	assert_true(DamageModel.is_immune(car), "a reset grants a short damage grace")

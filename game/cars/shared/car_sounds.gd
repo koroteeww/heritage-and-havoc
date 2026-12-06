@@ -5,7 +5,8 @@ extends Node3D
 ## car's DamageModel play a sound synthesised once per kind (tap, hit, heavy,
 ## glass); scraping plays a loop whose volume and pitch follow the sliding
 ## speed and stops SCRAPE_HOLD after the last scrape. All follow the effects
-## volume setting.
+## volume setting. Every pitch is multiplied by Engine.time_scale, so the
+## crash camera's slow motion slows the sounds with it.
 
 const ENGINE_SAMPLE := preload("res://addons/gevp/sounds/4000.wav")
 const SAMPLE_RPM := 4000.0
@@ -23,12 +24,18 @@ var scrape: AudioStreamPlayer3D
 var _crash_cooldown := 0.0
 var _scrape_left := 0.0
 var _scrape_speed := 0.0
+var _crash_pitch := 1.0  ## the playing crash sound's pitch at normal speed
 
 @onready var car: Node = get_parent()
 
 
 static func engine_pitch(rpm: float) -> float:
 	return clampf(rpm / SAMPLE_RPM, 0.2, 2.5)
+
+
+## A pitch scaled by the game's time scale; never zero, which the players reject.
+static func time_scaled(pitch: float) -> float:
+	return maxf(pitch * Engine.time_scale, 0.01)
 
 
 ## Linear crash loudness for the damage one hit added.
@@ -169,7 +176,8 @@ func _physics_process(delta: float) -> void:
 	_crash_cooldown = maxf(_crash_cooldown - delta, 0.0)
 	var sfx: float = Settings.sfx_volume
 	var throttle: float = float(car.get("throttle_amount")) if car.get("throttle_amount") != null else 0.0
-	engine.pitch_scale = engine_pitch(float(car.get("motor_rpm")) if car.get("motor_rpm") != null else 1000.0)
+	engine.pitch_scale = time_scaled(engine_pitch(float(car.get("motor_rpm")) if car.get("motor_rpm") != null else 1000.0))
+	crash.pitch_scale = time_scaled(_crash_pitch)
 	engine.volume_db = linear_to_db(maxf((throttle * 0.5 + 0.5) * sfx, 0.0001))
 	_scrape_left -= delta
 	if _scrape_left <= 0.0:
@@ -177,7 +185,7 @@ func _physics_process(delta: float) -> void:
 			scrape.stop()
 		return
 	scrape.volume_db = linear_to_db(maxf(scrape_loudness(_scrape_speed) * sfx, 0.0001))
-	scrape.pitch_scale = scrape_pitch(_scrape_speed)
+	scrape.pitch_scale = time_scaled(scrape_pitch(_scrape_speed))
 	if not scrape.playing:
 		scrape.play()
 
@@ -188,7 +196,8 @@ func _on_hit(_by: Object, _strength: float, added: float) -> void:
 	_crash_cooldown = CRASH_COOLDOWN
 	crash.stream = crash_stream()
 	crash.volume_db = linear_to_db(maxf(crash_loudness(added) * Settings.sfx_volume, 0.0001))
-	crash.pitch_scale = randf_range(0.85, 1.15)
+	_crash_pitch = randf_range(0.85, 1.15)
+	crash.pitch_scale = time_scaled(_crash_pitch)
 	crash.play()
 
 
@@ -202,5 +211,6 @@ func _on_impact(_pos: Vector3, _normal: Vector3, _dv: float, tangential: float, 
 	_crash_cooldown = CRASH_COOLDOWN
 	crash.stream = stream_for(kind)
 	crash.volume_db = linear_to_db(maxf(KIND_LOUDNESS[kind] * Settings.sfx_volume, 0.0001))
-	crash.pitch_scale = randf_range(0.9, 1.1)
+	_crash_pitch = randf_range(0.9, 1.1)
+	crash.pitch_scale = time_scaled(_crash_pitch)
 	crash.play()

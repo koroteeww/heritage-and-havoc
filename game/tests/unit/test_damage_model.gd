@@ -70,12 +70,23 @@ func test_landing_on_the_roof_is_an_impact():
 
 
 func test_immunity_blocks_damage_from_contacts():
-	car.set_meta("damage_immune_until", Time.get_ticks_msec() + 5000)
+	DamageModel.grant_immunity(car, 5000)
 	car.linear_velocity = Vector3(0, 0, 20)
 	dm._physics_process(1.0 / 120.0)
 	car.linear_velocity = Vector3.ZERO
 	dm._physics_process(1.0 / 120.0)
 	assert_eq(dm.damage, 0.0)
+
+
+func test_immunity_counts_physics_time_under_slow_motion():
+	DamageModel.grant_immunity(car, 1500)
+	var step := 0.3 / 60.0  # one physics step at time scale 0.3
+	for i in 290:  # 1.45 s of physics time, about 4.8 s of real time
+		dm._physics_process(step)
+	assert_true(DamageModel.is_immune(car), "still immune after 1.45 s of physics time")
+	for i in 20:  # 1.55 s
+		dm._physics_process(step)
+	assert_false(DamageModel.is_immune(car), "immunity over after 1.55 s of physics time")
 
 
 func test_two_close_impacts_merge_into_one_deeper_dent():

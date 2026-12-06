@@ -9,6 +9,7 @@ var rm: RaceManager
 var derby: DerbyManager
 var hud: Node
 var camera: CameraRig
+var crash_cam: CrashCam
 var player: RigidBody3D
 var cars: Array = []
 var smoke: SmokeHarness
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_setup_camera_and_ui()
 	if smoke:
 		smoke.watch(rm, derby)
+		smoke.watch_crash_cam(crash_cam, player)
 	MusicPlayer.play_context("derby" if GameSession.is_derby() else "race")
 
 
@@ -91,6 +93,10 @@ func _setup_camera_and_ui() -> void:
 	add_child(camera)
 	camera.follow(player)
 	camera.make_current()
+	crash_cam = CrashCam.new()
+	crash_cam.name = "CrashCam"
+	add_child(crash_cam)
+	crash_cam.watch(cars, player, camera)
 	hud = preload("res://race/hud.gd").new()
 	hud.name = "HUD"
 	add_child(hud)

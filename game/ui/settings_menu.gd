@@ -1,5 +1,5 @@
 extends Control
-## Settings: quality preset, volumes and driving assists.
+## Settings: quality preset, volumes, driving assists and the crash camera.
 ## Opened as its own scene from the main menu; from the pause menu it is laid over the race
 ## with `overlay` set, and Back closes it instead of going to the main menu.
 
@@ -12,6 +12,7 @@ var restart_label: Label
 var music_slider: HSlider
 var sfx_slider: HSlider
 var assist_buttons := {}
+var crash_cam_button: Button
 
 
 func _ready() -> void:
@@ -64,6 +65,10 @@ func _ready() -> void:
 		var b := UIStyle.button("", _toggle_assist.bind(key), 238)
 		assists.add_child(b)
 		assist_buttons[key] = b
+	crash_cam_button = UIStyle.button("", _toggle_crash_camera, 360)
+	var cam_row := HBoxContainer.new()
+	v.add_child(cam_row)
+	cam_row.add_child(crash_cam_button)
 	v.add_child(UIStyle.button("Back", _back, 740))
 	_refresh()
 	if first:
@@ -104,6 +109,11 @@ func _toggle_assist(key: String) -> void:
 	_refresh()
 
 
+func _toggle_crash_camera() -> void:
+	Settings.set_crash_camera(not Settings.crash_camera)
+	_refresh()
+
+
 func _refresh() -> void:
 	var v := Settings.current()
 	preset_label.text = "%d  %s" % [Settings.preset, v["name"]]
@@ -111,6 +121,7 @@ func _refresh() -> void:
 	assist_buttons["abs"].text = "ABS  %s" % _on_off(Settings.abs_enabled)
 	assist_buttons["tcs"].text = "Traction  %s" % _on_off(Settings.traction_control)
 	assist_buttons["stability"].text = "Stability  %s" % _on_off(Settings.stability_assist)
+	crash_cam_button.text = "Crash camera  %s" % _on_off(Settings.crash_camera)
 
 
 static func _on_off(on: bool) -> String:
