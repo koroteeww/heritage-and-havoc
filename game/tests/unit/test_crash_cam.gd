@@ -130,7 +130,8 @@ func test_steering_press_ends_it_early_and_blends_back():
 func test_pausing_restores_time_scale():
 	_heavy(player, rival)
 	_run(0.5)
-	cam.notification(Node.NOTIFICATION_PAUSED)
+	get_tree().paused = true
+	get_tree().paused = false
 	assert_false(cam.active)
 	assert_eq(Engine.time_scale, 1.0)
 
