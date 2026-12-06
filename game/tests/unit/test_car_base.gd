@@ -71,7 +71,7 @@ func test_car_applies_its_data():
 func test_existing_car_data_gets_the_handling_defaults():
 	# The demo car's data file predates the handling fields.
 	var data: CarData = load("res://cars/demo_arcade/car_data.tres")
-	assert_eq(data.steer_lock_at_speed, 0.35)
+	assert_eq(data.steer_lock_at_speed, 0.06)
 	assert_eq(data.upright_assist, 1.0)
 	assert_true(data.tuning is Dictionary)
 

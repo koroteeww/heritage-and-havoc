@@ -28,6 +28,6 @@ extends Resource
 ## "inertia_multiplier": 1.6 or "rear_toe": 0.02). Unknown names are ignored with a warning.
 @export var tuning := {}
 ## Share of the full steering lock left at 200 km/h when steering with keys.
-@export_range(0.05, 1.0) var steer_lock_at_speed := 0.35
+@export_range(0.05, 1.0) var steer_lock_at_speed := 0.06
 ## Multiplies the vehicle's airborne "stay upright" torque; 0 lets the car roll freely.
 @export_range(0.0, 2.0) var upright_assist := 1.0
