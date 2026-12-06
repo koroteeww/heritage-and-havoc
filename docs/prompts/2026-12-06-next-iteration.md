@@ -15,7 +15,7 @@ You are continuing **Heritage & Havoc**, an original Godot 4 racing game. The fi
 
 ## Inspiration video
 
-`D:/ytdlp/nfs5.mp4` is a gameplay video of a classic 2000-era sports-car racing game. Use it **for mood and quality targets only**: lighting, colour grading, roadside detail density, camera height and FOV, the feeling of speed, how crashes look and sound, and menu presentation.
+A machine-local video under `D:/ytdlp/` is a gameplay video of a classic 2000-era sports-car racing game. Use it **for mood and quality targets only**: lighting, colour grading, roadside detail density, camera height and FOV, the feeling of speed, how crashes look and sound, and menu presentation.
 
 - Extract frames with ffmpeg into the scratchpad, for example one frame every 10 s plus extra frames around crashes. Check whether ffmpeg is installed before installing anything.
 - Write what you learn into `docs/research/look-and-feel.md` as concrete targets (for example "trees every 5–15 m both sides, varied heights" or "camera 1.6 m up, 5.5 m back, FOV 70 that widens with speed").

@@ -17,3 +17,4 @@ Original instrumentals generated in Suno (v6 model) on 2026-12-05 for this game,
 ## Sound effects
 
 - Engine sound: `game/addons/gevp/sounds/4000.wav` from Godot Easy Vehicle Physics (MIT).
+- Crash sounds (tap, hit, heavy crunch, glass, scrape loop): synthesised in code at runtime from seeded noise and sine waves (`game/cars/shared/car_sounds.gd`). No sample files.

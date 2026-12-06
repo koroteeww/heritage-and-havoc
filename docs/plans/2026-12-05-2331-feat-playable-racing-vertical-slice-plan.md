@@ -66,7 +66,7 @@ The repo holds research and decisions but no game. The user wants to wake up to 
 
 ### Key Decisions
 
-- **Shapes close to the real cars, names fictional.** The user asked for cars "as close to Porsche as you can" in a public repo. Governs R1, R2.
+- **Shapes close to the real cars, names fictional.** The user asked for cars as close as possible to one famous German sports-car line, in a public repo. Governs R1, R2.
 - **Godot 4.7.2 instead of Unity** (session-settled: user-approved — chosen over Unity with Unity-MCP: the weak GPU, small SSD and slow C# reloads made Unity the heavier choice). Governs R16.
 - **MIT for code, all rights reserved for assets** (session-settled: user-directed — chosen over GPL-3.0 + CC BY-SA and over no licence: keeps the option to sell). Governs the licence of everything committed under R18.
 
@@ -188,7 +188,7 @@ play.cmd                launcher
 
 These are unconfirmed bets made while the user was asleep; each is cheap to change in the morning.
 - The fictional maker is called "Halden", and the cars are Halden 55 Spyder, 64 Coupe, 73 Targa, 85 Transaxle and 19 Coupe.
-- The five reference models are the 1955 spyder, the 1964–73 classic 911-shape coupe, the 1970s mid-engine targa, the 1980s transaxle coupe with pop-up lamps, and the current-generation coupe, using public dimensions (length, width, height, wheelbase) and the CC0/public-domain photos in `E:\gamedev\reference\porsche_photos_pd`. The classic coupe has no photo of its own there: it uses the 930 Turbo photo as the closest shape, with arches narrowed to the classic width, and the silhouette score applies only where a side-on outline can be traced.
+- The five reference models are the 1955 spyder, the 1964–73 classic rear-engine coupe, the 1970s mid-engine targa, the 1980s transaxle coupe with pop-up lamps, and the current-generation coupe, using public dimensions (length, width, height, wheelbase) and the CC0/public-domain photos kept machine-local under `E:\gamedev\reference\`. The classic coupe has no photo of its own there: it uses the photo of the later wide-body turbo as the closest shape, with arches narrowed to the classic width, and the silhouette score applies only where a side-on outline can be traced.
 - Race grids are mixed: the other four era cars plus one duplicate, with AI pace scaled to the player's car (KTD6).
 - Car shapes close to the real cars are acceptable in the public repo because names and badges are fictional. This carries legal risk for a commercial release (trade dress); the user decides later.
 - "3 or 4 tracks" means three race circuits plus the crash arena.

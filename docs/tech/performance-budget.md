@@ -80,6 +80,8 @@ For comparison (approximate): late-90s racers used ~1–2k triangles per car, mi
 
 "4 out of 5" (High) is the preset measured above at about 120 FPS, so it has the 2× headroom.
 
+Iteration 2 changed the shadow distances to Low 45 m, Medium 80 m, High 130 m and Ultra 200 m, and added one update-once reflection probe on High and Ultra only. Measured with the full iteration-2 scenery, effects and cars (vsync off, 1080p, High): 115–141 FPS average and 95–120 FPS 1%-low in races, about 165–180 FPS in the derby.
+
 ## How to repeat
 
 The benchmark project is kept at `E:\gamedev\tools\car_bench` (not in the repo): `main.gd` builds the scene and takes user arguments (`glb=`, `count=`, `scale=`, `shadows=`). Run it with:

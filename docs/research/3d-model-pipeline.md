@@ -2,11 +2,11 @@
 
 ## 1. Reference photos
 
-**Arkivism** ([arkivism.com](https://arkivism.com)) has 4.5M public-domain and CC0 images with rights checks. Its JSON search is at `arkivism.com/search?q=…`. Every Porsche result (26 of 225) is a **black-and-white** Nationaal Archief negative from 1950–70. Those are good for era mood (Zandvoort races, police 356s, rallies) but give no paint colours.
+**Arkivism** ([arkivism.com](https://arkivism.com)) has 4.5M public-domain and CC0 images with rights checks. Its JSON search is at `arkivism.com/search?q=…`. Every result for the reference sports-car line (26 of 225) is a **black-and-white** Nationaal Archief negative from 1950–70. Those are good for era mood (Zandvoort races, police cars of the line, rallies) but give no paint colours.
 
-**Wikimedia Commons, filtered to CC0 and public domain only:** 26 colour photos of 550 Spyder, 911 (997/991/992), 914, 917, 930 Turbo, 944 and Boxster, all at least 1200 px wide.
+**Wikimedia Commons, filtered to CC0 and public domain only:** 26 colour photos covering the line's 1950s spyder, several generations of its rear-engine coupe, a wide-body turbo, a transaxle coupe and a modern roadster, all at least 1200 px wide.
 
-- Stored outside the repo: `E:\gamedev\reference\porsche_photos_pd\`, with `sources.json` (source page, licence, author) and `_contact_sheet.jpg`.
+- Stored outside the repo: a machine-local folder under `E:\gamedev\reference\`, with `sources.json` (source page, licence, author) and `_contact_sheet.jpg`.
 - Best inputs (whole car, 3/4 view, nothing blocking it): 04, 08, 09, 10, 12, 14, 20, 24, 26.
 
 > A public-domain photo frees the **photo**, not the car's **design**. Car shapes, names and badges stay protected by trademark, trade dress and design rights. Use the photos as **reference for fictional cars**, and don't publish exact replicas.
