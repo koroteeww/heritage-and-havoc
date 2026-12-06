@@ -73,10 +73,10 @@ For comparison (approximate): late-90s racers used ~1–2k triangles per car, mi
 | Preset | Renderer | 3D scale at 1080p | Car LOD bias | Shadows | Other |
 |---|---|---|---|---|---|
 | 1 Very low | Compatibility | 0.67 (720p) | low (~10k close) | off | no glow, no MSAA |
-| 2 Low | Mobile | 0.67 | low | 2 splits, 50 m | FXAA |
-| 3 Medium | Mobile | 0.83 (900p) | medium | 2 splits, 100 m | glow, FXAA |
-| **4 High** | **Mobile** | **1.0 (1080p)** | **full (40–60k close)** | **4 splits, 150 m** | **glow, MSAA 2×** |
-| 5 Ultra | Forward+ | 1.0 | full | 4 splits, soft | SSAO, SSR, MSAA 4×; for stronger PCs |
+| 2 Low | Mobile | 0.67 | low | 2 splits, 45 m | FXAA |
+| 3 Medium | Mobile | 0.83 (900p) | medium | 2 splits, 80 m | glow, FXAA |
+| **4 High** | **Mobile** | **1.0 (1080p)** | **full (40–60k close)** | **4 splits, 130 m** | **glow, MSAA 2×** |
+| 5 Ultra | Forward+ | 1.0 | full | 4 splits, 200 m, soft | SSAO, SSR, MSAA 4×; for stronger PCs |
 
 "4 out of 5" (High) is the preset measured above at about 120 FPS, so it has the 2× headroom.
 
