@@ -13,7 +13,7 @@ const SAMPLE_RPM := 4000.0
 const CRASH_COOLDOWN := 0.12
 const MIX_RATE := 22050
 const SCRAPE_HOLD := 0.15  ## seconds the scrape loop keeps playing after the last scrape
-const KIND_LOUDNESS := {"tap": 0.45, "hit": 0.75, "heavy": 1.0, "glass": 0.9}
+const KIND_LOUDNESS := {DamageModel.KIND_TAP: 0.45, DamageModel.KIND_HIT: 0.75, DamageModel.KIND_HEAVY: 1.0, DamageModel.KIND_GLASS: 0.9}
 
 static var _crash_stream: AudioStreamWAV
 static var _streams := {}
@@ -84,25 +84,25 @@ static func scrape_pitch(tangential: float) -> float:
 
 ## The sound for an impact kind; "hit" is the classic crash thump.
 static func stream_for(kind: String) -> AudioStreamWAV:
-	if kind == "hit":
+	if kind == DamageModel.KIND_HIT:
 		return crash_stream()
 	if _streams.has(kind):
 		return _streams[kind]
 	var s: AudioStreamWAV
 	match kind:
-		"tap":  # short, higher knock
+		DamageModel.KIND_TAP:  # short, higher knock
 			s = _synth(0.25, 11, 0.6, func(t, noise): return noise * exp(-t * 22.0) + 0.5 * sin(TAU * 110.0 * t) * exp(-t * 25.0))
-		"heavy":  # long low crunch with a second body blow
+		DamageModel.KIND_HEAVY:  # long low crunch with a second body blow
 			s = _synth(1.0, 13, 0.25, func(t, noise):
 				var crunch: float = noise * (exp(-t * 5.0) + 0.5 * exp(-maxf(t - 0.12, 0.0) * 8.0) * float(t > 0.12))
 				return crunch + 0.9 * sin(TAU * 38.0 * t) * exp(-t * 6.0))
-		"glass":  # thump, then high bright tinkles of falling shards
+		DamageModel.KIND_GLASS:  # thump, then high bright tinkles of falling shards
 			s = _synth(0.9, 17, 0.9, func(t, noise):
 				var tinkle: float = 0.0
 				for f in [2350.0, 3170.0, 4410.0, 5230.0]:
 					tinkle += sin(TAU * f * t) * exp(-fmod(t * f / 700.0, 1.0) * 6.0)
 				return 0.6 * noise * exp(-t * 10.0) + 0.5 * sin(TAU * 55.0 * t) * exp(-t * 14.0) + 0.18 * tinkle * exp(-t * 3.0))
-		"scrape":  # harsh grinding noise with metallic ringing, looped seamlessly
+		DamageModel.KIND_SCRAPE:  # harsh grinding noise with metallic ringing, looped seamlessly
 			s = _synth(0.5, 19, 0.85, func(t, noise): return noise * 0.7 + 0.15 * sin(TAU * 640.0 * t) + 0.1 * sin(TAU * 1460.0 * t), true)
 		_:
 			return null
@@ -163,7 +163,10 @@ func _ready() -> void:
 	add_child(crash)
 	scrape = AudioStreamPlayer3D.new()
 	scrape.name = "Scrape"
-	scrape.stream = stream_for("scrape")
+	scrape.stream = stream_for(DamageModel.KIND_SCRAPE)
+	# Build every crash sound now rather than during the first big crash.
+	for kind in KIND_LOUDNESS:
+		stream_for(kind)
 	scrape.unit_size = 10.0
 	add_child(scrape)
 	var dm := DamageModel.of(car)

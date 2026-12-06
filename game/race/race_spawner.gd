@@ -49,7 +49,6 @@ func spawn(player_car_id: String, ai_ids: Array[String], grid: Array) -> void:
 		if is_player and not autopilot:
 			_add_controller(car, PlayerController.new())
 		else:
-			# Faster drivers start nearer the front so the field spreads out.
 			# Faster drivers start nearer the front, and a car quicker than the
 			# player's drives with less skill, so a mixed-era grid stays close.
 			var skill := 1.0

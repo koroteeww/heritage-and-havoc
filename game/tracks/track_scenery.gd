@@ -566,8 +566,7 @@ func _make_meshes() -> void:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_box(st, Vector3(0, 0.425, 0), Vector3(0.5, 0.575, 0.5), Color.WHITE)
-	st.generate_normals()
-	meshes["building"] = st.commit()
+	meshes["building"] = _finish(st)
 	# Roof: unit gable along X, sitting on y = 0.
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

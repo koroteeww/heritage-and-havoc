@@ -65,6 +65,8 @@ func refresh(camera: Transform3D) -> void:
 	global_position = car.global_position + Vector3.UP * (height + ROOF_CLEARANCE)
 	var alpha := opacity_for(camera.origin.distance_to(global_position))
 	visible = alpha > 0.0 and not is_behind(camera, global_position)
+	if not visible:
+		return
 	var c := WRECKED_COLOR if DamageModel.is_wrecked(car) else LIVE_COLOR
 	modulate = Color(c, alpha)
 	outline_modulate = Color(0.0, 0.0, 0.0, alpha)
