@@ -53,6 +53,22 @@ func test_ground_contact_on_road_is_ignored():
 	assert_false(DamageModel.is_ground_contact(Vector3.RIGHT, road))
 
 
+func test_run_off_and_kerbs_count_as_ground():
+	for group in ["Grass", "Dirt", "Kerb"]:
+		var ground := StaticBody3D.new()
+		ground.add_to_group(group)
+		add_child_autofree(ground)
+		assert_true(DamageModel.is_ground_contact(Vector3.UP, ground), "%s is driveable ground" % group)
+
+
+func test_landing_on_the_roof_is_an_impact():
+	var road := StaticBody3D.new()
+	road.add_to_group("Road")
+	add_child_autofree(road)
+	assert_false(DamageModel.is_ground_contact(Vector3.UP, road, Vector3.DOWN))
+	assert_true(DamageModel.is_ground_contact(Vector3.UP, road, Vector3.UP))
+
+
 func test_immunity_blocks_damage_from_contacts():
 	car.set_meta("damage_immune_until", Time.get_ticks_msec() + 5000)
 	car.linear_velocity = Vector3(0, 0, 20)

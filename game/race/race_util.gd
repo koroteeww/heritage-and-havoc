@@ -5,6 +5,8 @@ extends RefCounted
 const CAR_LAYER := 2
 const WORLD_LAYER := 1
 const GHOST_LAYER := 4
+## Collider groups a car can drive on; contacts with these from below are not crashes.
+const GROUND_GROUPS := ["Road", "Kerb", "Grass", "Dirt"]
 
 
 ## Transform on the curve at an offset: the car's nose (-Z, Godot's forward)

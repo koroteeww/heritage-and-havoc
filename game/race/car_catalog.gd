@@ -49,17 +49,31 @@ static func instantiate(id: String, paint_index: int = 0) -> RigidBody3D:
 	return car
 
 
-## Opponents for a race: the other cars first (a mixed-era grid), then repeats.
-static func opponent_ids(player_id: String, count: int) -> Array[String]:
+## Opponents for a race: a shuffled mix of the other cars (so every era shows up over
+## time), repeating only when there are fewer cars than grid slots. A negative seed
+## picks a new grid every race.
+static func opponent_ids(player_id: String, count: int, seed: int = -1) -> Array[String]:
+	return opponent_ids_from(ids(), player_id, count, seed)
+
+
+static func opponent_ids_from(all_ids: Array[String], player_id: String, count: int, seed: int = -1) -> Array[String]:
 	var pool: Array[String] = []
-	for id in ids():
+	for id in all_ids:
 		if id != player_id and id != DEMO_ID:
 			pool.append(id)
 	if pool.is_empty():
 		pool.append(player_id)
+	var rng := RandomNumberGenerator.new()
+	if seed >= 0:
+		rng.seed = seed
+	else:
+		rng.randomize()
+	for i in range(pool.size() - 1, 0, -1):  # Fisher-Yates with our own generator
+		var j := rng.randi_range(0, i)
+		var t := pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
 	var out: Array[String] = []
-	var i := 0
 	while out.size() < count:
-		out.append(pool[i % pool.size()])
-		i += 1
+		out.append(pool[out.size() % pool.size()])
 	return out

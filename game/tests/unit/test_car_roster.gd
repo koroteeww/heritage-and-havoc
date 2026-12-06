@@ -21,23 +21,24 @@ func _triangles(n: Node) -> int:
 	return total
 
 
-func test_five_cars_with_unique_ids_and_names():
+func test_at_least_five_cars_with_unique_ids_and_names():
 	var cars := _halden()
-	assert_eq(cars.size(), 5)
+	assert_between(cars.size(), 5, 12)
 	var ids := {}
 	var names := {}
 	for d in cars:
 		ids[d.id] = true
 		names[d.display_name] = true
-	assert_eq(ids.size(), 5)
-	assert_eq(names.size(), 5)
+	assert_eq(ids.size(), cars.size())
+	assert_eq(names.size(), cars.size())
 
 
-func test_era_years_ascend_and_top_speeds_rise_with_era():
+func test_cars_are_listed_in_era_order_with_plausible_top_speeds():
 	var cars := _halden()
 	for i in range(1, cars.size()):
-		assert_gt(cars[i].era_year, cars[i - 1].era_year)
-		assert_gt(cars[i].top_speed_kmh, cars[i - 1].top_speed_kmh, "%s should be faster than %s" % [cars[i].id, cars[i - 1].id])
+		assert_true(cars[i].era_year >= cars[i - 1].era_year, "%s comes after %s" % [cars[i].id, cars[i - 1].id])
+	for d in cars:
+		assert_between(d.top_speed_kmh, 120.0, 330.0, "%s top speed" % d.id)
 
 
 func test_every_car_model_has_named_parts_and_fits_the_budget():

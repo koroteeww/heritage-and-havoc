@@ -33,8 +33,6 @@ var impact_dirs: Array[Vector4] = []  ## car-local push direction + depth
 var _ring := 0
 var _prev_velocity := Vector3.ZERO
 var _materials: Array[ShaderMaterial] = []
-var _base_torque := -1.0
-var _base_steer := -1.0
 var _detached := {}
 var _glass_broken := false
 
@@ -75,17 +73,21 @@ static func steer_for(dmg: float) -> float:
 	return lerpf(1.0, MIN_STEER, clampf(dmg / 100.0, 0.0, 1.0))
 
 
-## True when a contact should be ignored: the car resting on or landing on
-## the road surface.
-static func is_ground_contact(normal: Vector3, collider: Object) -> bool:
-	return normal.dot(Vector3.UP) > 0.7 and collider is Node and (collider as Node).is_in_group("Road")
+## True when a contact should be ignored: the car's wheels resting on or landing on
+## driveable ground (road, kerbs, run-off). A car landing on its roof is an impact.
+static func is_ground_contact(normal: Vector3, collider: Object, car_up: Vector3 = Vector3.UP) -> bool:
+	if normal.dot(Vector3.UP) <= 0.7 or car_up.dot(Vector3.UP) < 0.0 or not (collider is Node):
+		return false
+	for g in RaceUtil.GROUND_GROUPS:
+		if (collider as Node).is_in_group(g):
+			return true
+	return false
 
 
 func _ready() -> void:
 	if car == null:
 		return
-	_base_torque = float(car.get("max_torque")) if car.get("max_torque") != null else -1.0
-	_base_steer = float(car.get("max_steering_angle")) if car.get("max_steering_angle") != null else -1.0
+	HandlingComposer.of(car)  # captures the base values before any damage
 	_setup_materials()
 
 
@@ -152,10 +154,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	var best_dv := 0.0
 	var best_i := -1
+	var up := car.global_transform.basis.y
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)  # world-space normal pointing at this car
 		var other := state.get_contact_collider_object(i)
-		if is_ground_contact(n, other):
+		if is_ground_contact(n, other, up):
 			continue
 		var along := absf(dv_vec.dot(n))
 		if along > best_dv:
@@ -209,10 +212,9 @@ func _add_impact(point: Vector4, dir: Vector4) -> void:
 
 
 func _apply_handling() -> void:
-	if _base_torque > 0.0:
-		car.set("max_torque", 0.0 if wrecked else _base_torque * power_for(damage))
-	if _base_steer > 0.0:
-		car.set("max_steering_angle", _base_steer * steer_for(damage))
+	var hc := HandlingComposer.of(car)
+	hc.set_factor("max_torque", "damage", 0.0 if wrecked else power_for(damage))
+	hc.set_factor("max_steering_angle", "damage", steer_for(damage))
 	if wrecked:
 		car.set("throttle_input", 0.0)
 

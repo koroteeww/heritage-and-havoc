@@ -42,6 +42,13 @@ func _apply_data() -> void:
 	coefficient_of_friction = coefficient_of_friction.duplicate()
 	for surface in coefficient_of_friction:
 		coefficient_of_friction[surface] *= data.grip
+	for key in data.tuning:
+		if get(key) == null:
+			push_warning("%s: unknown tuning key %s" % [data.id, key])
+		else:
+			set(key, data.tuning[key])
+	stability_upright_spring *= data.upright_assist
+	stability_upright_damping *= data.upright_assist
 	paint(data.paint_colors[paint_index])
 
 

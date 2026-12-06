@@ -68,6 +68,26 @@ func test_car_applies_its_data():
 	assert_eq(paint.albedo_color, data.paint_colors[0])
 
 
+func test_existing_car_data_gets_the_handling_defaults():
+	var data: CarData = load("res://cars/c64_coupe/car_data.tres")
+	assert_eq(data.steer_lock_at_speed, 0.35)
+	assert_eq(data.upright_assist, 1.0)
+	assert_true(data.tuning is Dictionary)
+
+
+func test_tuning_overrides_vehicle_properties():
+	var packed: PackedScene = load(SCENE)
+	var car: CarBase = packed.instantiate()
+	car.data = car.data.duplicate()
+	car.data.tuning = {"inertia_multiplier": 1.7, "rear_toe": 0.03}
+	car.data.upright_assist = 0.0
+	add_child_autofree(car)
+	assert_almost_eq(car.inertia_multiplier, 1.7, 0.0001)
+	assert_almost_eq(car.rear_toe, 0.03, 0.0001)
+	assert_eq(car.stability_upright_spring, 0.0)
+	assert_eq(car.stability_upright_damping, 0.0)
+
+
 func test_centre_of_mass_is_explicit_and_behind_mid_wheelbase():
 	# Rear-engined car: more weight on the rear axle.
 	var car := _car()
