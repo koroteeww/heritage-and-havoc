@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/shared/car_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "c16_crossover"
+display_name = "Halden 16 Crossover"
+era_year = 2016
+scene_path = "res://cars/c16_crossover/car.tscn"
+mass = 1850.0
+top_speed_kmh = 230.0
+paint_colors = PackedColorArray(0.12, 0.42, 0.22, 1, 0.93, 0.93, 0.92, 1, 0.05, 0.05, 0.06, 1, 0.1, 0.18, 0.36, 1)
+description = "Tall, heavy all-wheel-drive crossover. Shoves lighter cars aside; leans hard and can tip if thrown."
+power_hp = 340
+grip = 0.95
+tuning = {
+"braking_grip_multiplier": 2.2,
+"front_arb_ratio": 0.6,
+"inertia_multiplier": 1.4,
+"rear_arb_ratio": 0.5,
+"stability_yaw_strength": 8.0
+}
+steer_lock_at_speed = 0.05
+upright_assist = 0.7
