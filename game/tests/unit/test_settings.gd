@@ -148,3 +148,27 @@ func test_traction_control_and_stability_switch_off_and_back():
 	SettingsScript.apply_assists(car, true, true, true)
 	assert_eq(car.traction_control_max_slip, tcs_base)
 	assert_eq(car.stability_yaw_strength, yaw_base)
+
+
+func test_player_car_takes_changed_assists_at_once():
+	var car := CarRoster.instantiate("c64_coupe")
+	add_child_autofree(car)
+	car.add_child(PlayerController.new())
+	var saved: bool = Settings.abs_enabled
+	Settings.abs_enabled = false
+	Settings.changed.emit()
+	assert_false(car.abs_enabled)
+	Settings.abs_enabled = saved
+	Settings.changed.emit()
+	assert_eq(car.abs_enabled, saved)
+
+
+func test_pause_menu_opens_settings_over_the_race_and_back_returns():
+	var pause = preload("res://ui/pause_menu.gd").new()
+	add_child_autofree(pause)
+	pause.open_settings()
+	var overlay: Control = pause.get_child(pause.get_child_count() - 1)
+	assert_true(overlay.overlay)
+	assert_false(pause.root.visible)
+	overlay._back()
+	assert_true(pause.root.visible)
