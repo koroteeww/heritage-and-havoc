@@ -41,7 +41,7 @@ static func max_steer(speed_kmh: float, lock_at_speed: float, exponent: float = 
 ## The car's steer_lock_at_speed, or the CarData default for a car without data.
 static func lock_for(car: Object) -> float:
 	var data = car.get("data")
-	return data.steer_lock_at_speed if data is CarData else 0.35
+	return data.steer_lock_at_speed if data is CarData else CarData.DEFAULT_STEER_LOCK
 
 
 ## Steering input to send to the vehicle.

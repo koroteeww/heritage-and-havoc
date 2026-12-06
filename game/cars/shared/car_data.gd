@@ -23,11 +23,14 @@ extends Resource
 ## Shown on the car select screen.
 @export var power_hp := 150
 
+## Keyboard steer lock left at 200 km/h when a car sets none; tuned cars use 0.05-0.08.
+const DEFAULT_STEER_LOCK := 0.06
+
 @export_group("Handling")
 ## Vehicle properties to override for this car, by name (for example
 ## "inertia_multiplier": 1.6 or "rear_toe": 0.02). Unknown names are ignored with a warning.
 @export var tuning := {}
 ## Share of the full steering lock left at 200 km/h when steering with keys.
-@export_range(0.05, 1.0) var steer_lock_at_speed := 0.06
+@export_range(0.05, 1.0) var steer_lock_at_speed := DEFAULT_STEER_LOCK
 ## Multiplies the vehicle's airborne "stay upright" torque; 0 lets the car roll freely.
 @export_range(0.0, 2.0) var upright_assist := 1.0
