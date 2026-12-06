@@ -1,12 +1,14 @@
 extends Node3D
-## Crash smoke in two scenarios on flat ground, run one after the other.
+## Crash smoke in three scenarios on flat ground, run one after the other.
 ## Head-on: two cars meet nose to nose at about 60 km/h. Checks for dents, a
 ## detached front bumper, and that no detached part moves faster than
 ## MAX_PART_SPEED relative to the car it came from (no physics explosion).
 ## Scrape: a third car slides along a wall at about 60 km/h, pressed into it.
 ## Checks for at least one scrape impact and spark emission.
-## Both: driving on the road alone reports no impacts.
-## Saves screenshots before and after the head-on and during the scrape.
+## Rollover: a fourth car is struck side-on at 100 km/h by a fifth; the
+## heavy hit drops its upright assist, and it must roll at least ROLL_MIN_DEG.
+## Head-on and scrape: driving on the road alone reports no impacts.
+## Saves screenshots before and after the head-on, during the scrape and of the roll.
 ## Args after "--": car=<id> shot=<prefix>
 
 const MAX_PART_SPEED := 30.0
@@ -14,10 +16,25 @@ const HEAD_ON_END := 8.0
 const SCRAPE_END := 16.0
 const WALL_X := 50.0  ## inner face of the scrape wall
 const SCRAPE_PUSH := 2.5  ## m/s² pressing the scraping car into the wall
+const ROLL_END := 23.0
+const ROLL_X := -60.0  ## the rollover happens here, in open ground away from the other cars
+const ROLL_GAP := 5.0  ## m between the striker's nose and the struck car's side at launch
+const STRIKE_SPEED := 100.0 / 3.6
+const ROLL_MIN_DEG := 90.0
 
 var a: RigidBody3D
 var b: RigidBody3D
 var s: RigidBody3D
+var r: RigidBody3D  ## struck side-on and expected to roll
+var k: RigidBody3D  ## the striker
+var max_roll_deg := 0.0
+var max_struck_dv := 0.0  ## largest one-step velocity change of the struck car
+var _struck_prev_v := Vector3.ZERO
+var min_upright_spring := INF  ## lowest upright spring of the struck car during the roll
+var _launched := false
+var _roll_shot := false
+var _scrape_ok := false
+var _scrape_done := false
 var fx: CrashFx
 var cam: Camera3D
 var t := 0.0
@@ -76,6 +93,9 @@ func _ready() -> void:
 	b = _spawn(car_id, Vector3(0.4, 0.5, -20), PI, 1)
 	s = _spawn(car_id, Vector3(WALL_X - _half_width(car_id) - 0.15, 0.5, 30), 0.0, 2)
 	DamageModel.of(s).impact.connect(_on_scrape_car_impact)
+	r = _spawn(car_id, Vector3(ROLL_X, 0.5, 0.0), 0.0, 3)  # faces -Z, its left side toward the striker
+	var reach := _half_length(car_id)
+	k = _spawn(car_id, Vector3(ROLL_X - _half_width(car_id) - ROLL_GAP - reach, 0.5, 0.0), -PI / 2.0, 4)  # faces +X
 	for c in [a, b]:
 		DamageModel.of(c).impact.connect(func(_p, _n, _dv, _tg, _o, _k):
 			if a.global_position.distance_to(b.global_position) > 8.0:
@@ -111,6 +131,16 @@ func _half_width(id: String) -> float:
 			w = maxf(w, c.shape.size.x * 0.5)
 	probe.free()
 	return w
+
+
+func _half_length(id: String) -> float:
+	var probe := CarCatalog.instantiate(id, 0)
+	var l := 2.0
+	for c in probe.get_children():
+		if c is CollisionShape3D and c.shape is BoxShape3D:
+			l = maxf(l, c.shape.size.z * 0.5 - c.position.z)
+	probe.free()
+	return l
 
 
 func _spawn(id: String, pos: Vector3, yaw: float, paint: int) -> RigidBody3D:
@@ -151,7 +181,23 @@ func _physics_process(delta: float) -> void:
 		s.brake_input = 1.0
 	else:
 		_drive(s, t < SCRAPE_END)
-		s.apply_central_force(Vector3.RIGHT * s.mass * SCRAPE_PUSH)
+		if t < SCRAPE_END:
+			s.apply_central_force(Vector3.RIGHT * s.mass * SCRAPE_PUSH)
+	# The rollover cars wait for the scrape, then the striker is sent into the struck car's side.
+	for c: RigidBody3D in [r, k]:
+		c.steering_input = 0.0
+		c.throttle_input = 0.0
+		c.brake_input = 0.0 if t >= SCRAPE_END else 1.0
+	if t >= SCRAPE_END and not _launched:
+		_launched = true
+		k.linear_velocity = -k.global_basis.z * STRIKE_SPEED
+		_struck_prev_v = r.linear_velocity
+	if _launched and t < ROLL_END:
+		var up_dot := clampf(r.global_basis.y.dot(Vector3.UP), -1.0, 1.0)
+		max_roll_deg = maxf(max_roll_deg, rad_to_deg(acos(up_dot)))
+		max_struck_dv = maxf(max_struck_dv, (r.linear_velocity - _struck_prev_v).length())
+		_struck_prev_v = r.linear_velocity
+		min_upright_spring = minf(min_upright_spring, float(r.get("stability_upright_spring")))
 	for part in fx.debris:
 		if not is_instance_valid(part):
 			continue
@@ -196,15 +242,36 @@ func _process(_delta: float) -> void:
 		_save(shot + "_scrape.png")
 	if t < SCRAPE_END:
 		return
+	if not _scrape_done:
+		_scrape_done = true
+		_report_scrape()
+	# Watch the struck car from ahead of it, across the line of the strike.
+	cam.position = Vector3(ROLL_X - 3.0, 2.5, -10.0) + Vector3(r.global_position.x - ROLL_X, 0.0, 0.0)
+	cam.look_at(r.global_position + Vector3.UP * 0.5)
+	if shot != "" and not _roll_shot and max_roll_deg >= ROLL_MIN_DEG:
+		_roll_shot = true
+		_save(shot + "_roll.png")
+	if t < ROLL_END:
+		return
 	_finished = true
+	var rd := DamageModel.of(r)
+	print("SMOKE_RESULT rollover max_roll_deg=%.0f max_struck_dv_ms=%.1f struck_damage=%.0f dents=%d min_upright_spring=%.2f upright_spring_now=%.2f wrecked=%s" % [
+		max_roll_deg, max_struck_dv, rd.damage, rd.impact_points.size(), min_upright_spring,
+		r.get("stability_upright_spring"), str(rd.wrecked)])
+	var roll_ok := max_roll_deg >= ROLL_MIN_DEG
+	if not roll_ok:
+		print("SMOKE_FAIL rollover: the struck car tilted only %.0f degrees, under %.0f" % [max_roll_deg, ROLL_MIN_DEG])
+	get_tree().quit(0 if _head_on_ok and _scrape_ok and roll_ok else 1)
+
+
+func _report_scrape() -> void:
 	var sparks: int = fx.emitted["sparks"] - sparks_at_scrape_start
 	var scrapes: int = scrape_kinds.get(DamageModel.KIND_SCRAPE, 0)
 	print("SMOKE_RESULT scrape impacts=%s scrapes=%d sparks=%d max_slide_ms=%.1f longest_gap_s=%.2f damage=%.0f" % [
 		str(scrape_kinds), scrapes, sparks, max_slide, max_scrape_gap, DamageModel.of(s).damage])
-	var scrape_ok := scrapes >= 1 and sparks >= 1
-	if not scrape_ok:
+	_scrape_ok = scrapes >= 1 and sparks >= 1
+	if not _scrape_ok:
 		print("SMOKE_FAIL scrape produced no scrape impact or no sparks")
-	get_tree().quit(0 if _head_on_ok and scrape_ok else 1)
 
 
 func _report_head_on() -> void:

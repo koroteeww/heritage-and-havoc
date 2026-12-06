@@ -83,6 +83,36 @@ func test_a_wrecked_car_on_its_roof_is_left_where_it_is():
 	assert_lt(car.global_basis.y.dot(Vector3.UP), 0.0, "a wreck stays on its roof")
 
 
+func test_a_live_car_on_its_roof_is_reset_after_two_seconds():
+	var car := FakeCar.new()
+	car.freeze = true
+	add_child_autofree(car)
+	var dm := DamageModel.new()
+	dm.name = "DamageModel"
+	car.add_child(dm)
+	var mon := ResetMonitor.new()
+	car.add_child(mon)
+	var c := _circle()
+	var fake := FakeTrack.new()
+	fake.curve = c
+	fake.length = c.get_baked_length()
+	add_child_autofree(fake)
+	mon.track = fake
+	mon.offset_source = func(): return 0.0
+	mon.active = true
+	car.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), c.sample_baked(0.0, true) + Vector3.UP * 0.5)
+	for i in 120 + 60:
+		mon._physics_process(1.0 / 120.0)
+	assert_lt(car.global_basis.y.dot(Vector3.UP), 0.0, "still on its roof after 1.5 s")
+	for i in 120:
+		mon._physics_process(1.0 / 120.0)
+	assert_gt(car.global_basis.y.dot(Vector3.UP), 0.99, "put back on its wheels after 2 s")
+
+
+class FakeCar extends RigidBody3D:
+	var throttle_input := 0.0
+
+
 class FakeTrack extends Node:
 	var curve: Curve3D
 	var length: float

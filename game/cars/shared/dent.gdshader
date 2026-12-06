@@ -11,6 +11,7 @@ uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 1.0;
 uniform float scratch = 0.0;  // 0..1 overall wear that dulls the paint
 uniform mat4 to_car = mat4(1.0);
+uniform float max_depth = 0.25;  // deepest dent on this part (panels deform more than glass or trim)
 uniform int impact_count = 0;
 uniform vec4 impacts[32];
 uniform vec4 dirs[32];
@@ -27,12 +28,13 @@ void vertex() {
 		float r = max(impacts[i].w, 0.01);
 		float d = distance(p, c);
 		if (d < r) {
+			float depth = min(dirs[i].w, max_depth);
 			float f = 1.0 - d / r;
 			float w = f * f * (3.0 - 2.0 * f);
-			offset += dirs[i].xyz * dirs[i].w * w;
+			offset += dirs[i].xyz * depth * w;
 			// Tilt the normal toward the crater centre so the dent catches light.
 			vec3 radial = (p - c) / max(d, 0.001);
-			tilt += radial * dirs[i].w * (6.0 * f * (1.0 - f)) / r;
+			tilt += radial * depth * (6.0 * f * (1.0 - f)) / r;
 			dent = max(dent, w);
 		}
 	}
