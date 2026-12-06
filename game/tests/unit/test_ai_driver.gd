@@ -115,6 +115,32 @@ func test_apply_persona_sets_the_driver_knobs():
 	ai.free()
 
 
+func test_an_inconsistent_driver_makes_one_mistake_on_corner_entry():
+	var ai := AIDriver.new()
+	ai.apply_persona(0.5, 0.0, 1)
+	ai.mistake_per_corner = 1.0
+	ai._update_mistakes(0.016, 300.0, 1.0)  # straight
+	assert_eq(ai._late_brake_t + ai._wide_t, 0.0)
+	ai._update_mistakes(0.016, 60.0, 1.0)  # into a left-hand bend
+	assert_gt(ai._late_brake_t + ai._wide_t, 0.0)
+	if ai._wide_t > 0.0:
+		assert_eq(ai._wide_dir, 1.0, "a wide line in a left-hander drifts right")
+	ai._late_brake_t = 0.0
+	ai._wide_t = 0.0
+	ai._update_mistakes(0.016, 60.0, 1.0)  # still in the same bend
+	assert_eq(ai._late_brake_t + ai._wide_t, 0.0, "one roll per corner")
+	ai.free()
+
+
+func test_a_driver_without_a_persona_never_trips_a_mistake():
+	var ai := AIDriver.new()
+	for i in 20:
+		ai._update_mistakes(0.016, 300.0, 1.0)
+		ai._update_mistakes(0.016, 60.0, 1.0)
+	assert_eq(ai._late_brake_t + ai._wide_t, 0.0)
+	ai.free()
+
+
 func test_a_driver_without_a_persona_makes_no_mistakes():
 	var ai := AIDriver.new()
 	assert_eq(ai.mistake_per_corner, 0.0)
