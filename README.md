@@ -87,6 +87,7 @@ Built for a modest laptop (i5-8250U, GeForce MX130 2 GB): Mobile renderer, Jolt 
 - Unit tests: `Godot_v4.7.2-stable_win64_console.exe --headless --path game -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -gexit`
 - Smoke runs (windowed): `res://race/race.tscn -- autopilot=1 laps=1 track=alpine_pass seconds=200` (add `novsync=1 min_fps=50` for the frame-rate gate), `res://tests/smoke/smoke_handling.tscn -- car=<id>`, `res://tests/smoke/smoke_car.tscn -- car=<id>`, `res://tests/smoke/smoke_crash.tscn -- car=<id>`, `res://tests/smoke/smoke_screens.tscn -- out=<folder>`
 - Rebuild a car: `python -I tools/cargen/cargen.py c64_coupe --build`
+- Experiment: one car rebuilt with the Bob engine instead of Forma, see [docs/research/bob-trial.md](docs/research/bob-trial.md)
 - Plan and decisions: [docs/plans/](docs/plans/); build logs: [docs/devlog/](docs/devlog/)
 
 ### About car brands

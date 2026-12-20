@@ -3,6 +3,7 @@
 Usage (from the repo root, with conda Python):
   python -I tools/cargen/cargen.py c64_coupe                 write tools/forma/c64_coupe.forma
   python -I tools/cargen/cargen.py c64_coupe --build         also build game/cars/c64_coupe/car.glb
+  python -I tools/cargen/cargen.py c64_coupe --build --engine bob     the same with Bob, in Docker
   python -I tools/cargen/cargen.py c64_coupe --build --render OUT_DIR [--views quad,right,iso]
 
 The spec (tools/cargen/specs/<id>.py) holds the shape as data: side profile, plan half-width and
@@ -19,16 +20,21 @@ so the car's left wheels (_fl, _rl) sit at x < 0.
 import argparse
 import bisect
 import importlib.util
+import json
 import math
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # keep spec modules from leaving __pycache__ in the repo
 ROOT = Path(__file__).resolve().parents[2]
 FORMA_DIR = Path("E:/gamedev/tools/forma-trial")   # has forma-3d 0.4.5 installed
+BOB_DIR = Path(os.environ.get("BOB_DIR", "D:/ai_code/bob-sandbox/bin"))   # has bob-linux-x86_64 0.1.5
+BOB_IMAGE = "ubuntu:24.04"
 BODY_VERTEX_CAP = 15000
 KEYS = 8            # key points per half section, bottom centre (u=0) to top centre (u=1)
 SEG = KEYS - 1
@@ -508,10 +514,50 @@ def run_forma(args):
     return res.returncode, res.stdout + res.stderr
 
 
+def run_bob(work, args):
+    """Bob in a container without network, on one folder."""
+    cmd = ["docker", "run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL",
+           "--security-opt", "no-new-privileges", "--memory", "6g", "--pids-limit", "256", "--user", "1000:1000",
+           "-v", f"{BOB_DIR.as_posix()}:/opt/bob:ro", "-v", f"{Path(work).as_posix()}:/work", "-w", "/work",
+           "--entrypoint", "/opt/bob/bob-linux-x86_64", BOB_IMAGE] + args
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    return res.returncode, res.stdout, res.stderr
+
+
+def build_bob(forma, glb):
+    """Forma script -> Bob script -> raw GLB -> the game's car.glb. Returns True when it worked."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from bob_adapter import adapt
+    game, _, manifest = adapt(forma.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        (tmp / "car.pipe").write_text(game, encoding="utf-8", newline="\n")
+        (tmp / "parts.json").write_text(json.dumps(manifest), encoding="utf-8")
+        code, out, err = run_bob(tmp, ["eval", "--json", "--scene", "--out", "raw.glb", "car.pipe"])
+        if code != 0:
+            print(f"BOB BUILD FAILED\n{out[-2000:]}{err[-2000:]}")
+            return False
+        report = json.loads(out)
+        leaky = [n for n, p in report["parts"].items() if not p["watertight"]]
+        body_v = sum(p["verts"] for n, p in report["parts"].items() if n.startswith("body__"))
+        print(f"Bob: {report['eval_ms']:.0f} ms, {len(report['parts'])} pieces, not closed: {leaky or 'none'}")
+        print(f"body vertices (Bob): {body_v} (cap {BODY_VERTEX_CAP})")
+        if body_v > BODY_VERTEX_CAP:
+            print("BODY VERTEX CAP EXCEEDED")
+            return False
+        res = subprocess.run(["node", str(Path(__file__).resolve().parent / "assemble.mjs"),
+                              str(tmp / "raw.glb"), str(tmp / "parts.json"), str(glb)],
+                             capture_output=True, text=True, encoding="utf-8")
+        print((res.stdout + res.stderr).strip())
+        return res.returncode == 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("spec")
     ap.add_argument("--build", action="store_true", help="run Forma (strict) and write the GLB")
+    ap.add_argument("--engine", choices=("forma", "bob"), default="forma")
+    ap.add_argument("--out", type=Path, metavar="GLB", help="write the model here, not into the game")
     ap.add_argument("--render", metavar="DIR", help="also write PNG renders into DIR")
     ap.add_argument("--views", default="quad,right,iso")
     ap.add_argument("--size", type=int, default=1024)
@@ -524,7 +570,12 @@ def main():
     if not a.build:
         return 0
     glb = ROOT / "game" / "cars" / spec.ID / "car.glb"
+    glb = a.out.resolve() if a.out else glb
     glb.parent.mkdir(parents=True, exist_ok=True)
+    if a.engine == "bob":
+        if a.render:
+            ap.error("--render works with --engine forma only")
+        return 0 if build_bob(forma, glb) else 1
     code, log = run_forma(["eval", "--strict", "--scene", "--out", str(glb), str(forma)])
     print(log.strip())
     if code != 0 or not log.lstrip().startswith("OK"):

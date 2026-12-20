@@ -1,0 +1,12 @@
+{
+  "name": "cargen",
+  "private": true,
+  "description": "GLB assembly for cars built with Bob (assemble.mjs)",
+  "license": "MIT",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}

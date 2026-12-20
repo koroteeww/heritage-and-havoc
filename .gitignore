@@ -33,3 +33,6 @@ game/override.cfg
 
 # Agent worktrees
 .claude/worktrees/
+
+# Node packages of tools/cargen
+node_modules/
